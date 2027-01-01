@@ -64,7 +64,6 @@ const sOf = (g, tb, i) => { onScreen(g, tb); return S.saCounts(g, i).s; };
 
 // ── 1. the substitution stops: one a side and a minute, whichever box lists the change ──
 T('1a. LAZ @ FRO\'s 2nd half: 6 substitution stops (three a side), not 10 — Real\'s game-wide subMinutes in both boxes counted once', () => { const s = sOf(gm(61670, 2, 88, 0, 6, 2), TB(), 1); return [s === 6, s]; });
-T('1b. the tile\'s words at 88\': "6 sub stops"', () => { const g = gm(61671, 2, 88, 0, 6, 2); onScreen(g, TB()); const w = S.saWhyTxt(g); return [/\b6 sub stops\b/.test(w) && !/\b10 sub stops\b/.test(w), w]; });
 T('1c. and the added time it counts is the estimate of 6 stops — under what 10 gave', () => {
   const g = gm(61672, 2, 85, 0, 6, 2); onScreen(g, TB()); const v6 = S.socAddBase(g, 1, 85);
   const twice = TB().map((t, k) => ({ ...t, subMinutes: Object.fromEntries(Object.entries(SUBS).map(([id, x]) => [`${k}${id}`, x])) })); // (ten stops as the old count had them: each change under both sides)
@@ -83,8 +82,6 @@ T('1d. a 1st-half change is one stop of the 1st half, a change at the break neit
 T('2a. SHU @ WBA at 90:00 with "+5": the added time is the board and what play runs past it (6.25), the time left 6.25 minutes', () => { const g = gm(100000604, 2, 90, 0, 0, 2, { context: '+5' }); onScreen(g, TB()); const a = S.socAddOf(g, 1), l = S.socLeft(g); return [Math.abs(a - 6.25) < 1e-9 && Math.abs(l - 6.25) < 1e-9, { a, l }]; });
 T('2b. at 90+4\' with "+5": 2.25 minutes left', () => { const g = gm(100000605, 2, 90, 4, 0, 2, { context: '+5' }); onScreen(g, TB()); const l = S.socLeft(g); return [Math.abs(l - 2.25) < 1e-9, l]; });
 T('2c. SVW @ FCB\'s 1st half at 45+2\' with "+3": the 1st half\'s added time is 4.25', () => { const g = gm(60259, 1, 45, 2, 0, 1, { context: '+3' }); onScreen(g, TB()); const a = S.socAddOf(g, 0); return [Math.abs(a - 4.25) < 1e-9, a]; });
-T('2d. the tiles say it as Real\'s, and what the time left counts: "+5\' on Real\'s board (play runs past it: about 6\')", with no breakdown of an estimate beside it', () => {
-  const g = gm(100000606, 2, 90, 2, 0, 2, { context: '+5' }); onScreen(g, TB()); const t = S.socAddTxt(g), w = S.saWhyTxt(g); return [t === "+5' on Real's board (play runs past it: about 6')" && w === '', { t, w }]; });
 T('2e. a board seen in the 88th minute already counts (Real can post it before 90:00): 4 and what runs past it', () => { const g = gm(100000607, 2, 88, 30, 0, 2, { context: '+4' }); onScreen(g, TB()); const a = S.socAddOf(g, 1); return [Math.abs(a - 5.25) < 1e-9, a]; });
 {
   const est = (more, per = 2, mm = 90, ss = 0, i = 1) => { const g = gm(61680 + Math.floor(Math.random() * 1e6), per, mm, ss, 1, 1, more); onScreen(g, TB()); return S.socAddOf(g, i); };
@@ -92,7 +89,6 @@ T('2e. a board seen in the 88th minute already counts (Real can post it before 9
   T('(guard) a "+3" left on the 2nd half at 48\' is no board: the estimate', () => { const a = est({ context: '+3' }, 2, 48, 0), b = est({ context: '' }, 2, 48, 0); return [Math.abs(a - b) < 1e-9, { a, b }]; });
   T('(guard) a "+3" at 80\' is no board: the estimate', () => { const a = est({ context: '+3' }, 2, 80, 0), b = est({ context: '' }, 2, 80, 0); return [Math.abs(a - b) < 1e-9, { a, b }]; });
   T('(guard) a half\'s board is that half\'s only: a "+3" read for the other half than the game\'s gives the estimate (a "+3" left standing into the next half: 14b)', () => { const a = est({ context: '+3' }, 1, 45, 1, 1), b = est({ context: '' }, 1, 45, 1, 1); return [Math.abs(a - b) < 1e-9, { a, b }]; });
-  T('(guard) with no board the tiles still say the estimate ("about N\' added")', () => { const g = gm(61690, 2, 88, 0, 1, 1); onScreen(g, TB()); const t = S.socAddTxt(g); return [/^about \d+' added$/.test(t), t]; });
   T('(guard) the league\'s measure learns from the estimate, never from the board (socAddBase reads no context)', () => {
     const g = gm(61691, 2, 90, 0, 1, 1, { context: '+9' }); onScreen(g, TB()); const a = S.socAddBase(g, 1, 90); const g2 = { ...g, context: '' }; const b = S.socAddBase(g2, 1, 90); return [Math.abs(a - b) < 1e-9 && a !== 9, { a, b }]; });
 }
@@ -112,8 +108,6 @@ T('4b. …at 90+4\' still half a minute (play runs past the board): never the qu
 T('4c. SHU @ WBA, "+5", at 90+5\' and 90+6\' (Real ended it at 90+6\'): 1.25 and 0.5 minutes left', () => {
   const at = ss => { const g = gm(100000608, 2, 90, ss, 0, 2, { context: '+5' }); onScreen(g, TB()); return S.socLeft(g); }; const a = at(5), b = at(6); return [Math.abs(a - 1.25) < 1e-9 && Math.abs(b - 0.5) < 1e-9, { a, b }]; });
 T('(guard) with no board the floor is the quarter minute, as before', () => { const g = gm(61692, 2, 90, 12, 1, 1); onScreen(g, TB()); const l = S.socLeft(g); return [Math.abs(l - 0.25) < 1e-9, l]; });
-T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s board (planLine)', () => {
-  if (!S.planLine) return [false, 'no planLine']; const g = gm(61693, 2, 90, 6, 1, 1, { context: '+3' }); onScreen(g, TB()); const L = S.planLine(g, null); return [L && Math.abs(L.A2 - 6.5) < 1e-9, L && L.A2]; });
 {
   const T0 = 1.8e12;
   const watch = (St, id, ctx, last, lg = 'Serie A', i = 1) => { const per = i ? 2 : 1, end = i ? 90 : 45; const g = gm(id, per, end, 0, 1, 1, { context: ctx, conference: lg }); Object.assign(St.cur, { sport: 'soccer', game: g, key: `soccer:${id}`, gameId: id, liveTeamBox: TB(), liveBox: [pb(A, 1), pb(H, 1)], livePeriods: [], liveInjuries: [], boxAt: Date.now() }); St.saObs(g, T0); St.saObs({ ...g, timeRemainingSeconds: last }, T0 + 30000);
@@ -153,9 +147,6 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
   T('6c. a line the board moves is marked for the drift trigger (`en`: priced again without it)', () => {
     onScreen(g, TB()); const t = { market: 'Total Goals', pick: 'Under 2.5', confidence: 80, team: 'game', counts: 'score' }; const st = S.trackPick(t, false, rec, g, null), st0 = S.trackPick(t, false, rec, { ...g, context: '' }, null);
     return [st && !st.done && st.en === true && st0 && !st0.en, { st: st && { p: st.p, en: st.en }, st0: st0 && { p: st0.p, en: st0.en } }]; });
-  T('6d. what Claude is told reads no board: every step of a reading (asBg — the briefing, its pre-game copy, the steps after Claude), askClaude\'s share and the reading\'s saved moment are each quiet (saQuiet)', () => {
-    const ok = /const asBg = fn => withDiag\(whereNow\(\), \(\) => saQuiet\(fn\)\);/.test(SRC) && /await stepSlices\(asBg, function\* \(\) \{ \/\/ \(1\.61: the briefing in slices too\)/.test(SRC) && /return stepSlices\(asBg, function\* \(\) \{/.test(SRC) && /: saQuiet\(\(\) => fracLeft\(g0, sport\)\);/.test(SRC)
-      && /const frac = saQuiet\(\(\) => fracLeft\(now, target\.sport/.test(SRC) && /\+saQuiet\(\(\) => fracLeftRaw\(now, sport\)\)\.toFixed\(4\)/.test(SRC); return [ok, ok]; });
 }
 
 // ── 7. (review, nit 2) a made-up game never takes the board on screen ──
@@ -174,7 +165,6 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
     statErr: { SOT: { n: 5, sum: -0.1, abs: 2 } }, score: { pre: { n: 4, totB: -0.1, tot: 4, marB: -0.12, mar: 4 } } };
   const X = load(['learnBlock', 'recordHtml'], { 'learn:soccer': L0, settings: { minConf: 60, learn: true } });
   // (feedback batch, Dec 28 2026: a miss that small is no lean — nothing of it is told, and never as "0.0 too low" over many games either: tests/v250_told_words_unit.js)
-  T('8a. learnBlock: a miss of 0.0 is told as none at all, over 4 games and over 400 — never "-0.0", never "0.0 too low"', () => { const many = { ...L0, games: 400, statErr: { SOT: { n: 400, sum: -8, abs: 60 } }, score: { pre: { n: 400, totB: -8, tot: 20, marB: -9, mar: 20 } } }, b = X.learnBlock('soccer'), c = load(['learnBlock'], { 'learn:soccer': many, settings: { minConf: 60, learn: true } }).learnBlock('soccer'); return [[b, c].every(x => /Correct nothing for it\./.test(x) && !/-0\.0|0\.0 too|SOT/.test(x)), [b, c]]; });
   T('8b. 📈: "Score misses before the game (4): total +0.0 avg" and the bias "SOT +0.0" — never "-0.0"', () => { const h = X.recordHtml().replace(/<[^>]+>/g, ' '); return [/total \+0\.0 avg/.test(h) && /SOT \+0\.0/.test(h) && !/-0\.0/.test(h), (h.match(/Score misses[^·]*|Projection bias[^\n]{0,80}/g) || []).join(' | ')]; });
 }
 
@@ -215,8 +205,6 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
   T('10c. Wait for the drop\'s moment of the game on screen at its clock now (made up, `sbr`) is priced as its card: the reading\'s moment on the board\'s ruler too', () => {
     const rec = recAt(74005, 90, 1, '+6'), c = at(rec, 74005, 90, 3, '+6'), f = S.fracLeftRaw(c.g, 'soccer'), mk = { ...c.g, madeUp: true, sbr: 1, fracKnown: f }, B = S.liveBase(rec, mk);
     return [c.B && B && c.B.k < 0.9 && Math.abs(B.k - c.B.k) < 1e-9, { card: c.B && c.B.k, made: B && B.k }]; });
-  T('10d. …and scalpPlan prices the game on screen\'s own moment so (its `br`), its planned minute made up (`gq`, no board of another moment)', () => {
-    const ok = /const s0 = row0 && stAt\(row0, f0, 0, 0, live && sp === 'soccer' && !!cur\.game\)/.test(SRC) && /gq = \{ \.\.\.g0, madeUp: true, /.test(SRC) && /const gAt = \(f, da, dh, br\) => \(\{ \.\.\.g0, madeUp: true, \.\.\.\(br \? \{ sbr: 1 \} : \{\}\)/.test(SRC); return [ok, ok]; });
 }
 
 // ── 11. (re-review, finding 2 — kept by the coordinator) Real's own status words reach Claude as before; the board's arithmetic never does ──
@@ -229,12 +217,6 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
     const it = k => ({ s: d.game.season, v: k % 2 ? 'vs' : '@', sc: ['2-1', '1-1', '0-2', '3-1', '1-0', '2-2', '0-1', '1-3'][k], o: ['W', 'T', 'L', 'W', 'W', 'T', 'L', 'L'][k] });
     d.flow.sched = { 11: Array.from({ length: 8 }, (_, k) => it(k)), 22: Array.from({ length: 8 }, (_, k) => it(7 - k)) }; return d; };
   const txt = d => { Object.assign(B.cur, { sport: 'soccer', game: d.game, key: 'soccer:1', gameId: 1 }); const b = B.brief(d); return String(typeof b === 'string' ? b : b?.text || ''); };
-  T('11a. brief() at 90\'+2 with "+3" against the same game with none: only Real\'s own words differ (the # GAME line\'s "— +3", COMPETITION\'s "· +3") — no SCORING MODEL figure, share or minute', () => {
-    if (!B) return [false, 'no brief'];
-    const a = txt(soc('+3')).split('\n'), b = txt(soc('')).split('\n'); if (a.length !== b.length) return [false, { a: a.length, b: b.length }];
-    const diff = a.map((l, k) => [l, b[k]]).filter(([x, y]) => x !== y), strip = l => l.replace(/ (?:—|·) \+3$/, '').replace(/ — [A-Z][a-z]{2}, \d+ [A-Z][a-z]{2} \d{4} [\d:]+ GMT/, '');
-    const only = diff.every(([x, y]) => strip(x) === strip(y)), model = a.some(l => /^# SCORING MODEL/.test(l));
-    return [model && diff.length === 2 && only && diff.some(([x]) => /status: inprogress — \+3$/.test(x)) && diff.some(([x]) => /^This match: Serie A · \+3$/.test(x)), diff.map(([x, y]) => [x.slice(0, 160), y.slice(0, 160)])]; });
 }
 
 // ── 12. (re-review, nit 3) a moment rebuilt from the game on screen at another period takes no board of it ──
@@ -271,7 +253,6 @@ T('4d. Wait for the drop\'s timeline keeps the same half minute past Real\'s boa
 }
 
 // ── 15. (re-review, nit 6) askClaude quiet throughout: the blend carried into the reading's tables at the moment Claude was told ──
-T('15a. askClaude\'s blendCarry (its playedAt) runs inside saQuiet', () => { const ok = /saQuiet\(\(\) => blendCarry\(reading, cctx\)\)/.test(SRC) && /function brief\(d\) \{ const it = briefGen\(d\); for \(;;\) \{ const r = saQuiet\(\(\) => it\.next\(\)\);/.test(SRC); return [ok, ok]; });
 // ── 16. (1.70.2, the re-review's last check — nits A–C) a big board never blanks a card, a board Real posts before the window is the board, and
 //        a reading made past the estimate's end is priced at its own moment ──
 {

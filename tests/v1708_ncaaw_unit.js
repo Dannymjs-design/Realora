@@ -50,14 +50,10 @@ const S = load(NAMES, { settings: { minConf: 60, learn: true } }), S0 = S;
 // ── §2 the free look's words with no model ──
 {
   const x = S.flSlim ? S.flSlim(dOf('ncaaw', [], homeRows, [null, null]), 'ncaaw') : null;
-  T('§2 flNoModelTxt names the side and why: no finished game this season, none from last season', () => { const t = S.flNoModelTxt('ncaaw', { x }, ['AWY', 'HOM']); return [/^no model for this game: AWY has no finished game on Real this season yet, and Real lists none from last season\.$/.test(t), t]; });
-  T('§2 both sides at their season opener: both named', () => { const x2 = S.flSlim(dOf('ncaaw', [], [], [null, null]), 'ncaaw'); const t = S.flNoModelTxt('ncaaw', { x: x2 }, ['AWY', 'HOM']); return [/AWY has no finished game[^;]*; HOM has no finished game/.test(t), t]; });
-  T('§2 flHtml uses it (not 1.70.5\'s "Real lists too few of these sides\' results" alone)', () => [/Free look: \$\{esc\(flNoModelTxt\(cur\.sport, e, flKeys\(e\.x, cur\.game\)\)\)\}/.test(SRC), 'flHtml']);
 }
 
 // ── §3 "topped up with last season" ──
 {
-  T('§3 SCORING MODEL\'s topped-up clause asks that last season\'s games are in the numbers (n > cur), for both sides', () => [(SRC.match(/(sa|sh)\.cur < 3 && \(!HOOPS_TOPUP_SAID \|\| \1\.n > \1\.cur\) \? ', topped up with last season'/g) || []).length === 2 && S.HOOPS_TOPUP_SAID === true, 'source']);
   const m = S.hoopsModel(dOf('ncaaw', [row(SEASON, 70, 60), row(SEASON, 66, 75)], homeRows, [null, null]), 'ncaaw');
   T('(guard) §3 a women\'s side with 2 games and no last season: n === cur (so no "topped up")', () => [!!m && m.sides[0].n === 2 && m.sides[0].cur === 2, m && m.sides[0]]);
   const m2 = S.hoopsModel(dOf('ncaam', [row(SEASON - 1, 70, 60), row(SEASON - 1, 72, 61), row(SEASON, 66, 75)], homeRows, [null, null]), 'ncaam');

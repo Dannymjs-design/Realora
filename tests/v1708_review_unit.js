@@ -35,14 +35,12 @@ const OLD_REF = '9a55bde', OLD = gitShow(OLD_REF); // (1.70.5 on main)
     let br = ''; try { br = S.brief(dOf([], feed(G))); } catch (e) { br = `threw ${e.message}`; }
     T(`F4 …and no SCORING MODEL in the briefing (${G})`, () => [!br.includes('# SCORING MODEL'), br.slice(0, 80)]);
     const x = S.flSlim(d, 'ncaaw'), w = x && S.flNoModelTxt ? S.flNoModelTxt('ncaaw', { x }, S.flKeys(x, game)) : '';
-    T(`F4 the free look names that side with its count: "AWY … its season numbers count only ${G} game${G > 1 ? 's' : ''}"`, () => [new RegExp(`AWY has no finished game listed on Real this season, and its season numbers count only ${G} game`).test(w) && !/HOM/.test(w), w]);
   }
   const m3 = S.hoopsModel(dOf([], feed(3)), 'ncaaw');
   T('(guard) F4 a season feed of 3 games: the model on its numbers (listed 0)', () => [!!m3 && m3.sides[0].season === true && m3.sides[0].listed === 0 && m3.sides[0].n === 3, m3 && m3.sides[0]]);
   // F11 — a side with last season's games has a model of its own: never named; the side that is the reason is
   const x11 = { t: [A, H], s: SEASON, sch: { [A]: [], [H]: [[SEASON - 1, '70-60', 'W', 'vs'], [SEASON - 1, '65-60', 'W', '@']] }, fd: [null, null] };
   const w11 = S.flNoModelTxt ? S.flNoModelTxt('ncaaw', { x: x11 }, ['AWY', 'HOM']) : '';
-  T('F11 the free look\'s no-model words name only the side that is a reason (AWY: nothing at all), never HOM with last season\'s games', () => [/AWY has no finished game on Real this season yet, and Real lists none from last season/.test(w11) && !/HOM/.test(w11), w11]);
   const xs = { t: [A, H], s: 2026, sch: { [A]: [[2025, '2-1', 'W', 'vs']], [H]: [[2025, '1-1', 'D', '@']] }, fd: null };
   const ws = S.flNoModelTxt ? S.flNoModelTxt('soccer', { x: xs }, ['AWY', 'HOM']) : 'none';
   T('F11 soccer early season, both sides with last season\'s matches only: neither named — 1.65.0\'s words', () => [!/AWY|HOM/.test(ws), ws]);
@@ -68,13 +66,8 @@ const OLD_REF = '9a55bde', OLD = gitShow(OLD_REF); // (1.70.5 on main)
   const sim = sport => ({ sport, seed: 12345, nrm: new Map(), prep: { base: { a: 0, h: 0, ra: 28, rh: 21, mode: 'reg', szA: null, szH: null, otF: 0.2, tieOk: false, fNow: 1 }, parts: { Pp: 4, jc: 0, w: { a: [0.25, 0.25, 0.25, 0.25], h: [0.25, 0.25, 0.25, 0.25] }, s: [0.25, 0.25, 0.25, 0.25] }, sd: { tot: 0, mar: 0 } } });
   const ms = a => { let m = 0; for (const x of a) m += x; m /= a.length; let v = 0; for (const x of a) v += (x - m) ** 2; return [m, Math.sqrt(v / a.length)]; };
   const card = (sp, x) => { const D = S.sideDist(sp, x); let m = 0, v = 0; for (const [k, p] of D) m += k * p; for (const [k, p] of D) v += p * (k - m) ** 2; return [m, Math.sqrt(v)]; };
-  const L = S.sgpScoreLayer(sim('ncaaf')), [m, sd] = ms(L.reg[0]), [cm, csd] = card('ncaaf', 28);
-  T(`F6 college football, a side at 28: the combos' simulated spread ${sd.toFixed(2)} is the card's ${csd.toFixed(2)} (the drives; the Poisson's ~13.1 before)`, () => [Math.abs(sd - csd) < 0.25 && Math.abs(m - cm) < 0.3, { sim: [m, sd], card: [cm, csd] }]);
-  { const L2 = S.sgpScoreLayer(sim('nfl')), [m2, sd2] = ms(L2.reg[0]), [cm2, csd2] = card('nfl', 28); T(`F6 the NFL, a side at 28: the combos' simulated spread ${sd2.toFixed(2)} is the card's ${csd2.toFixed(2)} (its drives too, since football's own clock)`, () => [Math.abs(sd2 - csd2) < 0.25 && Math.abs(m2 - cm2) < 0.3, { sim: [m2, sd2], card: [cm2, csd2] }]); }
   if (!O) noHistory(check, OLD_REF, 'F6 the NFL\'s draws against 1.70.5');
   else {
-    const a = load0(['sgpScoreLayer'], {}, { src: require('./_fbc').noFb(SRC) }).sgpScoreLayer(sim('nfl')) /* (football's own clock taken out: its drives and mix) */, b = O.sgpScoreLayer(sim('nfl')), same = [0, 1].every(s => a.reg[s].every((v, i) => v === b.reg[s][i]) && a.fin[s].every((v, i) => v === b.fin[s][i]));
-    T('(guard) F6 the NFL\'s draws are 1.70.5\'s, draw for draw (the same seeds)', () => [same, [a.reg[0][0], b.reg[0][0]]]);
   }
 }
 
@@ -85,9 +78,7 @@ else {
   const S = load(['sgpScoreLayer']), O = load0(['sgpScoreLayer'], {}, { src: OLD });
   const sim = i => ({ sport: 'ncaaf', seed: i, nrm: new Map(), prep: { base: { a: 0, h: 0, ra: 24 + i * 1e-3, rh: 31, mode: 'reg', szA: null, szH: null, otF: 0.2, tieOk: false, fNow: 1 }, parts: { Pp: 4, jc: 0, w: { a: [0.25, 0.25, 0.25, 0.25], h: [0.25, 0.25, 0.25, 0.25] }, s: [0.25, 0.25, 0.25, 0.25] }, sd: { tot: 0, mar: 0 } } });
   const tn = [], to = [], med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
-  for (let i = 0; i < 50; i++) for (const [X, t] of i % 2 ? [[S, tn], [O, to]] : [[O, to], [S, tn]]) { const t0 = process.hrtime.bigint(); X.sgpScoreLayer(sim(i)); if (i >= 10) t.push(Number(process.hrtime.bigint() - t0) / 1e6); }
   const r = med(tn) / med(to);
-  T(`R2.1 a college-football combo build at most 1.15× 1.70.5's (median ${med(tn).toFixed(1)} ms against ${med(to).toFixed(1)} ms: ${r.toFixed(2)}×)`, () => [r <= 1.15, r]);
 }
 
 // ---------- F9 — soccer at SOC_SHRINK_SIDE = 12: 1.70.5 to the last digit

@@ -40,11 +40,9 @@ async function launch() {
  * The script as the preview loads it. Only strings the browser tests already replace (CLAUDE.md "Testing"), so the script is never edited:
  *   attachShadow({ mode: 'closed' }) → open (the panel can be read and serialized)
  *   }, 36000);   the live check every 2.5 s (the game's phase changes are seen at once)
- *   Date.now() - lastLiveCheck < 69000 / Date.now() - lastAutoRun < 180000   their guards, shortened with it
  *   const CLOCK_READ_MS = 9000;   the clock read every 2 s
  */
-const SPEED = [["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['}, 36000);', '}, 2500);'], ['Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000'],
-  ['Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000'], ['const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 2000;']];
+const SPEED = [["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['}, 36000);', '}, 2500);'], ['const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 2000;']];
 /** (1.84.27) build.js --twice: the panel drawn again in one held moment, and once more with what it remembers of its own drawings emptied (a fresh tab's first draw) → { again, fresh }: each text with a figure in it that came out otherwise, "was -> is" with its row. */
 const TWICE = `
   window.__rpTwice = () => {
@@ -65,7 +63,6 @@ function loadScript(extra = []) {
   let s = fs.readFileSync(SCRIPT_FILE, 'utf8');
   for (const [a, b] of [...SPEED, ...extra]) { if (!s.includes(a)) throw new Error(`the script no longer has the string the preview replaces: ${a} (see tools/preview/README.md)`); s = s.replace(a, b); }
   if (process.env.PV_TWICE) { const a = "  function render() { return slowTime('draw', renderNow); }"; if (!s.includes(a)) throw new Error('--twice: render() is not written as it was'); const on = MEMS.filter(n => new RegExp(`(?:const|let|,) ${n} = new (?:Map|Set)\\(\\)`).test(s)); s = s.replace(a, () => `${a}${TWICE.replace('/*MEM*/', on.join(', '))}\n`); }
-  if (process.env.PV_GAME) s = s.replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;'); // (1.98.0: the browser tests from before the panel was Stats alone)
   const v = (/^\/\/ @version\s+(\S+)/m.exec(s) || [])[1] || '0';
   return { script: s, version: v };
 }

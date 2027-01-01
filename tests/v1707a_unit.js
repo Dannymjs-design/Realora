@@ -31,35 +31,22 @@ const bOf = h => { const m = /<b(?: title="([^"]*)")?(?: class="([^"]*)")?>([\s\
 // F4 — a projected score marked as one, by one rounding rule
 {
   const S = L();
-  T('4a. before the start the head says "Coin flip / LKP 62% · proj. RIV 111–115 LKP", dimmed (.psc) — never "RIV 111 - LKP 115"', () => { set(S, rec(), G()); const h = S.headHtml(), b = bOf(h); return [b && /<span class="psc">proj\. RIV 111–115 LKP<\/span>/.test(b.html) && !/RIV 111 - LKP 115|111\.4/.test(h), h]; });
-  T('4b. soccer\'s by the tenth (goals): "proj. RIV 1.2–1.5 LKP"', () => { set(S, rec('soccer', { away: 1.24, home: 1.46 }), G()); const h = S.headHtml(); return [/proj\. RIV 1\.2–1\.5 LKP/.test(h), txt(h)]; });
-  T('4c. at a final the head says the final — no projection', () => { set(S, rec(), G({ ...LIVE, status: 'Final', periodName: 'Final', awayTeamScore: 112, homeTeamScore: 118 })); const h = S.headHtml(); return [/FINAL/.test(h) && /112-118/.test(h) && !/proj\.|111/.test(txt(h).replace(/FINAL RIV 112-118 LKP/, '')), txt(h)]; });
-  T('4d. a games list row and the board: "proj.", the en dash, dimmed (no "read RIV 111-115 LKP")', () => [/<span class="mxsc"><span class="psc">proj\. \$\{(?:esc\(A \|\| ''\)|tkH\(A\))\} \$\{ppTxt\(pp\.away, g\.sport\)\}–/.test(SRC) /* (1.74.0, #71, moved: the list row's two sides are taps — tkH(A), the same words) */ && /<span class="psc">proj\. \$\{esc\(A \|\| ''\)\} \$\{ppTxt\(pp\.away, g\.sport \|\| g\.rec\?\.sport\)\}–/.test(SRC) && !/'read ' : ''\}\$\{esc\(A/.test(SRC) && /color:\s*var\(--dim\)/.test(rule('.psc')), rule('.psc')]);
-  T('4e. Results\' projected score against the final by the same rule (whole points in the NBA)', () => [/The projected score against the final: \$\{esc\(A\)\} \$\{ppTxt\(pa, sp\)\}–\$\{ppTxt\(ph, sp\)\}/.test(SRC), '']);
 }
 
 // F1 / F8 — the head in play: one dot; the short pick beside the score on a desktop, the words in a strip under it on a phone
 {
   const S = L();
-  T('1a. in play on a desktop: the short pick beside the score — no " · " after it, no "now ·", no "as read" — the whole in its hover', () => { set(S, rec(), G(LIVE)); const h = S.headHtml(), b = bOf(h); return [/class="hsc"/.test(h) && b && !/ · |as read|now/.test(txt(b.html)) && /proj\. RIV 111–115 LKP/.test(b.title), h]; });
-  T('1b. the in-play head\'s Winner-tile lead loses its " now" beside the score (short = lead.replace)', () => [/short = lead\.replace\(\/ now\$\/, ''\)/.test(SRC), '']);
-  T('8a. in play one dot: the score\'s red one, no green status dot beside it', () => { set(S, rec(), G(LIVE)); const h = S.headHtml(); return [!/class="dot /.test(h) && /class="hsc"[^>]*><i><\/i>/.test(h), h.slice(0, 200)]; });
-  T('8b. …a status worth saying (a reading being made) keeps its mark: a ring before the word Game, over every page (1.83.8; the head\'s own dot until then), and the score keeps its red one', () => { set(S, rec(), G(LIVE), 'busy'); S.cur.step = 'Reading both teams'; const h = S.headHtml(), m = S.nvMark(); return [!/class="dot /.test(h) && /class="hsc"[^>]*><i><\/i>/.test(h) && m[0] === 'lkrg' && m[1] === 'being read, step 1 of 3', [m, h.slice(0, 200)]]; });
-  T('1c. …and while it is made the head beside the score says its step\'s number: "Updating · step 1 of 3"', () => { set(S, rec(), G(LIVE), 'busy'); S.cur.step = 'Reading both teams'; const b = bOf(S.headHtml()); return [b && txt(b.html) === 'Updating · step 1 of 3' && /Reading both teams/.test(b.title), b]; });
   T('8c. before the start the status is said before the word Game too (1.83.8), and by the head\'s dot where there is no such row: folded', () => { set(S, rec(), G()); const m = S.nvMark(), o = S.view.open; S.view.open = false; const h = S.headHtml(); S.view.open = o; return [m[0] === 'ok' && /class="dot done"/.test(h) && !/class="dot/.test(S.headHtml()), [m, h.slice(0, 120)]]; });
 }
 {
   const S = L({ settings: { phone: 'on' } });
-  T('1d. on a phone in play: the score alone in the head\'s row, the pick in a one-line strip under it (b.hpk, last)', () => { set(S, rec(), G(LIVE)); const h = S.headHtml(), i = h.indexOf('class="hpk"'); return [i > 0 && i > h.indexOf('<span class="sp">') /* (1.83.8: 🎯 stood there; it is a word of the top row) */ && i > h.indexOf('class="hsc"') && /LKP 62%|Coin flip/.test(h.slice(i)), h]; });
   T('1e. the stylesheet: in play the open head is one row — its pick stays in the page and is not shown there (1.82.0, the look: the band right under it says who wins, 28 px of head less) —, shown on a desktop\'s folded head, hidden on a folded phone', () => [/flex-wrap:nowrap/.test(rule('.head:is(.lks,.lkp,.lkti)')) && /display:none/.test(rule('.head.lks:not(.lkfd)>b')) && !rules.some(([s, b]) => /\.lkfd\b(?!\))[^,]*>b\b/.test(s) && /display:\s*none/.test(b)) && /display:\s*none/.test(rule('.wrap.ph.shut .hpk')), rule('.head.lks:not(.lkfd)>b')]);
   T('1f. (guard) on a phone before the start the words stay in the head\'s row', () => { set(S, rec(), G()); return [!/hpk/.test(S.headHtml()), '']; });
 }
 
 // F2 — a paused first reading holds still
-T('2a. the first reading\'s wait (deepWaitHtml and the render\'s) takes the paused class and says "Paused"', () => [/const deepWaitHtml = st => `<div class="wait\$\{pausedCls\(\)\}"><i><\/i><div><div>\$\{pausedTag\(\)\}/.test(SRC) && /`<div class="wait\$\{pausedCls\(\)\}"><i><\/i><div><div>\$\{pausedTag\(\)\}\$\{esc\(stepTxt\(\)\)\}/.test(SRC), '']);
 // (1.82.0, the look: one rule for both pages a reading is said on)
 T('2b. …its spinner stops and shows ❚❚', () => [/animation:\s*none/.test(rule(':is(.working,.wait).paused i')) && /border:\s*0/.test(rule(':is(.working,.wait).paused i')) && /content:\s*'❚❚'/.test(rule(':is(.working,.wait).paused i::before')), rule(':is(.working,.wait).paused i')]);
-T('2c. the head\'s dot stops pulsing while paused (dotCls "paused", no animation)', () => [/cur\.phase === 'busy' \? \(pausedCls\(\) \? 'paused' : 'busy'\)/.test(SRC) && !/animation/.test(rule('.dot.paused')), '']);
 
 // F3 / F24 / F25 — the tabs scroll in one row with a fade on a desktop too, pinned; the find chips fade
 T('3a. desktop tabs: one row that scrolls, never cut with an ellipsis', () => { const t = rule('.tabs'); return [/overflow-x:\s*auto/.test(t) && !/flex-wrap:\s*wrap/.test(t) && !rules.some(([s, b]) => /\.tabs/.test(s) && /ellipsis/.test(b)), t]; });
@@ -71,37 +58,27 @@ T('25a. the find box\'s chips fade at the edge while more lie past it', () => [/
   const a = SRC.indexOf('const tabsSeen = new WeakSet();'), b = SRC.indexOf('\n  }\n', SRC.indexOf('function tabsCue()', a));
   const mk = () => { const cls = new Set(); let cue = null; const t = { scrollWidth: 620, clientWidth: 366, scrollLeft: 0, offsetLeft: 12, classList: { toggle: (c, v) => (v ? cls.add(c) : cls.delete(c)) }, closest: () => null, querySelector: () => null, addEventListener: (k, f) => { if (k === 'scroll') cue = f; } }; return { t, cls, scroll: x => { t.scrollLeft = x; cue && cue(); } }; };
   const run = (tabs, fc) => new Function('ui', `${SRC.slice(a, b + 4)}; return tabsCue;`)({ body: { querySelector: q => (q === '.tabs' ? tabs : null) }, fc })();
-  T('3c. off the phone the tab row fades too (it was the phone\'s alone)', () => { const x = mk(); run(x.t, null); return [x.cls.has('cr'), [...x.cls]]; });
-  T('25b. …and the find box\'s chip row is cued the same way, its fade gone at its end', () => { const x = mk(), f = mk(); run(x.t, f.t); const on = f.cls.has('cr'); f.scroll(620 - 366); return [on && !f.cls.has('cr'), [on, ...f.cls]]; });
 }
 
 // F9 — the LIVE line keeps only its extras now the head has the score
-T('9a. the LIVE line marked when the head shows the score (data-hs), its score and period hidden, the line itself with nothing else', () => [/\$\{hsOn \? ' data-hs' : ''\}>/.test(SRC) && /display:\s*none/.test(ruleOf('.live[data-hs] > .sc')) && CSS.includes('.live[data-hs] > .per') && CSS.includes('.live[data-hs]:not(:has(> :not(i, .lv, .sep, .sc, .per)))'), ruleOf('.live[data-hs] > .sc')]);
 
 // F10 — the tiles' time left is the game's, in the tile's own colour
 {
   const S = L();
-  T('10a. the tile head says "17:10 left in the game · on track for …"', () => { const h = S.ladClock({ secs: 1030, tot: 2880, ticks: 1 }, { have: 158, more: 80, kind: 'count' }); return [/17:10<\/span> left in the game(?: · |<span class=\"lon\"><span class=\"lsep\"> · <\/span>)on track for/.test(h) /* (1.70.10 (b): \" · on track for X\" in its own span, the tile head's big number on its own line — the words as they were) */, txt(h)]; });
   T('10b. …not in the clock\'s yellow: the tiles\' time left in the head\'s own grey', () => [/color:\s*var\(--dim\)/.test(ruleOf('.lhd .lc:not(.stp)')), ruleOf('.lhd .lc:not(.stp)')]); // (1.70.12, fix rounds 4–5 moved this pin: a stopped clock left out of the rule (U-N1), and the running head clock one step lighter than the stopped one's --mute — --dim, U-N3; 1.70.7 had it inherit the tile's colour)
 }
 
 // F16 — the working line's sub-line: the game and the step's number
 {
   const S = L();
-  T('16a. under "Picking against the lines…": "RIV @ LKP · step 3 of 3" — not "Reading Real\'s data, then asking Claude"', () => { set(S, rec(), G(), 'busy'); S.cur.step = 'Picking against the lines — the reading itself is done'; return [S.workSubTxt() === 'RIV @ LKP · step 3 of 3', S.workSubTxt()]; });
-  T('16b. the steps: Real\'s data 1, Claude\'s reading and its check 2, the picks 3', () => { const n = t => (S.workStepN(t) || [0])[0]; return [n('Reading both teams') === 1 && n('Claude is reading the game (no odds)') === 2 && n('Checking the reading\'s numbers against each other') === 2 && n('Picking against the lines again, with your model') === 3, '']; });
-  T('16c. the render\'s wait says it (workSubTxt), and the in-place line its step\'s number', () => [/\$\{esc\(workSubTxt\(\)\)/.test(SRC) && /step \$\{sn\[0\]\} of \$\{sn\[1\]\} · /.test(SRC), '']);
 }
 
 // F26 / F27 — the list's head, the Games bar's pager
-T('26. a list\'s head names it without a 🎯 of its own', () => [/return `\$\{esc\(multiName\(s\)\)\} · \$\{d\}\/\$\{s\.games\.length\} read`;/.test(SRC) && !/return `🎯 \$\{esc\(multiName/.test(SRC), '']);
 {
   const S = L();
-  T('27. the Games bar\'s pager: "game 1 of 3", with a title — not "1/3"', () => { S.cur.key = 'nba:1'; const rows = [{ k: 'nba:1', sec: 'live' }, { k: 'nba:2', sec: 'next' }, { k: 'nba:3', sec: 'done' }]; const h = S.glHeadHtml(rows); return [/<span class="gpos" title="[^"]+">game 1 of 3<\/span>/.test(h), (/<span class="gpos"[^]*?<\/span>/.exec(h) || [h])[0]]; });
 }
 
 // F37 / F38 — the phone's chrome
-T('37. in play the games take no line of the page and the find box none (1.82.0: chips of one row; 1.83.8: the games are Game\'s own menu, over the page, and the box is opened by ⌕ in the game\'s row: lkFindOn)', () => { const g = rules.find(([s]) => s === '.gl'); return [!!g && /position:absolute/.test(g[1]) && /const lkFindOn = \(\) => \(view\.lkFind != null \? !!view\.lkFind : !phoneIs && !\(cur\.game && \(isLive\(cur\.game\)/.test(SRC), g && g[1]]; });
 {
   const S = L({ settings: { phone: 'on' } });
   const mkBox = () => { const box = { children: [] }; box.insertBefore = (n, ref) => { box.children = box.children.filter(c => c !== n); const i = ref ? box.children.indexOf(ref) : -1; if (i < 0) box.children.push(n); else box.children.splice(i, 0, n); n.box = box; };

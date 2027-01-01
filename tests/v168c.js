@@ -7,7 +7,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const FILE = process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js');
-const script = fs.readFileSync(FILE, 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;')
+const script = fs.readFileSync(FILE, 'utf8').replace('saver: true }', 'saver: false, onStats: false }')
   .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const CLAUDE_MS = +process.env.CLAUDE_MS || 400;
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };

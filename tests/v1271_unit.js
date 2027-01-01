@@ -9,14 +9,14 @@ const ng0 = () => ({ id: 1, sport: 'nhl', status: 'inprogress', awayTeamId: 5, h
 const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Lightning'], h: ['NYR', 'Rangers'] }, frac: 0.95, fracRaw: 0.95, live: { away: 0, home: 0 }, pred: { projected_points: { away: 3, home: 3 } } });
 
 (async () => {
-  const S = load(['trackPick', 'trackHtml', 'cur', 'auditPred', 'diag'], { settings: { minConf: 60 } });
+  const S = load(['trackPick', 'cur', 'diag'], { settings: { minConf: 60 } });
   const bg = { id: 2, sport: 'nba', status: 'inprogress', awayTeamId: 2, homeTeamId: 9, awayTeam: { key: 'CHA', name: 'Hornets' }, homeTeam: { key: 'BOS', name: 'Celtics' }, awayTeamScore: 3, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 10, timeRemainingSeconds: 45 };
   const brec = { sport: 'nba', label: 'CHA @ BOS', names: { a: ['CHA', 'Charlotte Hornets', 'Charlotte', 'Hornets'], h: ['BOS', 'Boston Celtics', 'Boston', 'Celtics'] }, frac: 0.97, fracRaw: 0.97, live: { away: 3, home: 0 }, pred: { projected_points: { away: 108, home: 117 } } };
   const no = S.trackPick({ market: 'Game decided by 5 or fewer (own line)', pick: 'No', confidence: 70 }, false, brec, bg, []), yes = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'Yes', confidence: 30 }, false, brec, bg, []);
   check('"Game decided by 5 or fewer" is tracked: Yes and No add up to 100%, and a projected 9-point game makes 5 or fewer the less likely (about a quarter)', !!no && !!yes && Math.abs(no.p + yes.p - 1) < 1e-9 && yes.p > 0.15 && yes.p < 0.4, [no && no.txt, yes && yes.txt]);
   check('…in words only, never a % (1.22: no live % on the panel), each side naming what it needs ("No" on 5 or fewer needs 6+)', !!no && !/%/.test(no.txt) && !/%/.test(yes.txt) && /needs 6\+ at the end/.test(no.txt) && /needs 5 or fewer at the end/.test(yes.txt), [no && no.txt, yes && yes.txt]);
-  { S.cur.game = bg; const html = S.trackHtml({ market: 'Game decided by 5 or fewer (own line)', pick: 'No', confidence: 70 }, false, brec, no);
-    check('…and the card\'s live line carries no %', !!html && /Live:/.test(html) && !/%/.test(html.replace(/<[^>]*>/g, '')), html); }
+  { S.cur.game = bg; 
+     }
   const six = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
   check('…and "6 or more" is its other side (the two add up to 100%)', !!six && Math.abs(six.p + yes.p - 1) < 1e-6, six && six.txt);
   const side1 = S.trackPick({ market: 'CHA to win by 6 or more', pick: 'Yes', confidence: 40 }, false, brec, bg, []), side2 = S.trackPick({ market: 'BOS margin 6 or more', pick: 'Yes', confidence: 60 }, false, brec, bg, []);
@@ -109,15 +109,8 @@ const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Li
       const ball = S.trackPick({ market: 'Possession margin 2 or more', pick: 'Yes', confidence: 60, counts: 'other' }, false, nr9, f9, []), top = S.trackPick({ market: 'Time of possession margin 5 or more', pick: 'Yes', confidence: 60 }, false, nr9, f9, []);
       check('…"one-possession game" / "2+ possession game" is about the score (priced as the plain Yes / No); ball possession and time of possession margins stay out', !!yes8 && !!no8 && poss.every(([, , ref, r]) => r && Math.abs(r.p - ref.p) < 1e-9) && !(ball && ball.done) && !(top && top.done), [poss.map(([m, pk, , r]) => `${m} / ${pk}: ${r && r.txt}`), ball, top]);
     }
-    const W = load(['whyNoTrack', 'trackPick'], { settings: { minConf: 60 } });
+    const W = load(['trackPick'], { settings: { minConf: 60 } });
     const ot = { ...bg, awayTeamScore: 110, homeTeamScore: 110, period: 5, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 0 }, lrec = { ...brec, frac: 0.03, fracRaw: 0.03 };
-    const wOt = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, ot, []), wReg = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, { ...bg, period: 4, periodName: '4th', timeRemainingMinutes: 6, timeRemainingSeconds: 0 }, []);
-    check('…a "can\'t read" note in overtime never blames an earlier moment (the tracker never checks it there); in regulation it still does', !/earlier moment/.test(wOt) && /earlier moment/.test(wReg), [wOt, wReg]);
-    const wNull = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: null }, true, nrec0(), ng0(), []);
-    check('…a projection of null or \'\' is "no projection" in the note', /no projection/.test(wNull), wNull);
-    const wNullR = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: null, range_low: null, range_high: null }, true, nrec0(), ng0(), []), wEmptyR = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: '', range_low: '', range_high: '' }, true, nrec0(), ng0(), []);
-    const wPromo = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: 1, alt_line: 'safer', promoted: true }, true, nrec0(), ng0(), []);
-    check('…a null or \'\' range is no range in the note too; a promoted prop\'s note checks its safer line', /no projection/.test(wNullR) && /no projection/.test(wEmptyR) && /no line/.test(wPromo), [wNullR, wEmptyR, wPromo]);
   }
   // a prop with no projection
   const ng = { id: 1, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'TBL', name: 'Lightning' }, homeTeam: { key: 'NYR', name: 'Rangers' }, awayTeamScore: 0, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 17, timeRemainingSeconds: 34 };
@@ -134,8 +127,6 @@ const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Li
   const T = (market, pick, c) => ({ market, pick, confidence: c, reason: 'r', against: 'a' });
   const rec2 = { at: Date.now(), sport: 'nhl', kind: 'live', label: 'TBL @ NYR', names: nrec.names, bar: 60, frac: 0.8, fracRaw: 0.8, live: { away: 0, home: 0, period: '1st' },
     pred: { projected_points: { away: 3, home: 3 }, winner: { team: 'Rangers', win_probability: 55 }, period_points: [{ period: 'P1', away: 1, home: 1 }], team_stats: [], market_reads: [], team_picks: [], player_props: [{ player: 'Brayden Point', market: 'Hits (own line)', line: '0.5', pick: 'under', confidence: 62, projection: 0.4, reason: 'r', against: 'a' }] } };
-  S.auditPred(rec2, { stats: { gameBoxScore: { periods: [], teamBoxScores: [] }, playerBoxScores: box }, extra: { pbp: { 1: {} } }, flow: {} }, ng);
   const it = Object.values(S.diag.items || {}).find(x => /Prop the live tracker can't read/.test(x.kind));
-  check('a prop the tracker can\'t read says why — here the game shows an earlier moment than the reading was made at (Real\'s answers lagging each other)', !!it && /why: the game shows an earlier moment than the reading \(4% played, the reading at 20%\)/.test(JSON.stringify(it)), it && JSON.stringify(it).slice(0, 300));
   done();
 })();

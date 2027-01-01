@@ -79,10 +79,10 @@ const strip = r => words(r.part('pj')), css = X.SRC;
   { const w = await tab({ names: NM }), S = w.S, p = w.H[0], me = { k: 'p', sp: 'nba', id: String(p.id), n: w.nm(p), key: 'LKP', tid: String(p.teamId), pos: p.position };
     S.cur.data.pred.player_projections = [{ player: w.nm(p), team: 'LKP', stats: [{ stat: 'MIN', value: 34 }, { stat: 'PTS', value: 21.3, low: 12, high: 30 }] }]; Object.assign(S.cur.data, { statOrder: ['PTS'], statLines: [], bar: 60 });
     const r = await w.open(me, { stat: 'pts' }), e = S.sxEst(me, { stat: 'pts', line: 24.5 }), x = S.sxEst(me, { stat: 'pts', line: 24.5 }, 1);
-    await T('7a. where the reading has the number, it is the reading\'s — by name, on the strip and to whoever asks —, and our own only when asked for alone', () => [e && e.by === 'reading' && e.v === 21.3 && x.by === 'est' && x.v !== 21.3 && /◆ ?The reading · Points, whole game/.test(strip(r)) && /21\.3/.test(strip(r)), [e, x, strip(r)]]);
+    await T('7a. where the reading has the number, it is the reading\'s — by name, on the strip and to whoever asks —, and our own only when asked for alone', () => [e && e.by === 'reading' && e.v === 21.3 && x.by === 'est' && x.v !== 21.3 && /◆ ?Claude · Points, whole game/.test(strip(r)) && /21\.3/.test(strip(r)), [e, x, strip(r)]]);
     await T('7b. (guard) …the page stands on the reading\'s own line, never on ours, and has no chip for ours', () => [r.m.line === 24.5 && !r.m.ours && !/>Ours /.test(r.part('sn')), [r.m.line, words(r.part('sn'))]]);
     const q = await w.open(me, { stat: 'pts', venue: 'home' });
-    await T('7c. a filter doesn\'t touch the reading\'s number: line 1 says what it is of (1.84.20, moved: no second number of ours for the filter under it)', () => [/◆ ?The reading/.test(strip(q)) && /21\.3/.test(strip(q)) && !/Our estimate/.test(strip(q)), strip(q)]);
+    await T('7c. a filter doesn\'t touch the reading\'s number: line 1 says what it is of (1.84.20, moved: no second number of ours for the filter under it)', () => [/◆ ?Claude/.test(strip(q)) && /21\.3/.test(strip(q)) && !/Our estimate/.test(strip(q)), strip(q)]);
     const o = await w.open(me, { stat: 'reb' });
     await T('7d. a stat the reading has no number for: our estimate, on a page with a reading too', () => [/^Our estimate · (?:Rebounds|REB)/.test(strip(o)), strip(o)]); }
 

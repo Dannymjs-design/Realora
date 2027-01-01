@@ -5,7 +5,7 @@
 // Every check but those marked (guard) fails on 1.84.22: `git show a3f4dcb:real-predictor.user.js > /tmp/b.js`, then RP_FILE=/tmp/b.js.
 const { check, done, load } = require('./_script'), { gitShow, noHistory } = require('./_git'), fs = require('fs'), os = require('os'), path = require('path');
 const T = (name, f) => { let ok = false, d; try { [ok, d] = f(); } catch (e) { d = String(e && e.stack || e).slice(0, 400); } check(name, !!ok, d); };
-const NAMES = ['~sxEnRest', '~sxEnTry', '~sxEnTs', '~sxEnSide'], S = load(NAMES, {}, { file: process.env.RP_FILE || undefined });
+const NAMES = ['~sxEnRest', '~sxEnTry', '~roTs', '~sxEnSide'], S = load(NAMES, {}, { file: process.env.RP_FILE || undefined });
 const QB = (u, o = {}) => ({ mu: u, n: 8, pos: 'QB', M: 0, U: { patt: u, car: 3, tgt: 0 }, of: {}, ...o }), RB = { mu: 16, n: 8, pos: 'RB', M: 0, U: { car: 16, patt: 0, tgt: 2 }, of: {} };
 // f of the game gone, the side's throws and runs so far, the score [us, them]
 const at = (f, p, c, sc, o = {}) => ({ f, el: 60 * f, left: 60 * (1 - f), per: Math.min(4, 1 + Math.floor(f * 4)), has: 0, m: null, sc, side: { patt: p, car: c, tgt: p }, use: { patt: p, car: 3 }, lead: 1, ...o });
@@ -15,7 +15,7 @@ const r2 = x => +x.toFixed(2);
 /* ---- 1: the mix */
 for (const [sp, n, hi, lo] of [['ncaaf', '1a college', 42, 22], ['nfl', '1b the NFL', 40, 25]]) T(`${n}: a passer who usually throws ${hi} has more throws to come than one who throws ${lo}, a quarter in and at half time, their sides having thrown and run the same`, () => { const G = [[0.25, 8, 8], [0.5, 16, 15]].map(([f, p, c]) => [q(sp, hi, at(f, p, c, [7, 7])), q(sp, lo, at(f, p, c, [7, 7]))]); return [G.every(([a, b]) => a > b * 1.08 && a < b * 1.6), G.map(g => g.map(r2))]; });
 T('1c a side that has run far more than it throws tonight throws less from here than one that has thrown far more', () => { const x = ['ncaaf', 'nfl'].map(sp => [q(sp, 32, at(0.5, 24, 9, [14, 14])), q(sp, 32, at(0.5, 9, 24, [14, 14]))]); return [x.every(([a, b]) => a > b * 1.2), x.map(g => g.map(r2))]; });
-T('1d the usual player on the usual side: as it was, near enough (guard)', () => { const x = [['ncaaf', 30, 31.5], ['nfl', 33, 27]].map(([sp, p, c]) => { const N = at(0.5, Math.round(p * S.sxEnTs('patt', 0.5, sp)), Math.round(c * S.sxEnTs('car', 0.5, sp)), [14, 14]); return q(sp, p, N) / (p * (1 - S.sxEnTs('patt', 0.5, sp))); }); return [x.every(v => Math.abs(v - 1) < 0.08), x]; });
+T('1d the usual player on the usual side: as it was, near enough (guard)', () => { const x = [['ncaaf', 30, 31.5], ['nfl', 33, 27]].map(([sp, p, c]) => { const N = at(0.5, Math.round(p * S.roTs('patt', 0.5, sp)), Math.round(c * S.roTs('car', 0.5, sp)), [14, 14]); return q(sp, p, N) / (p * (1 - S.roTs('patt', 0.5, sp))); }); return [x.every(v => Math.abs(v - 1) < 0.08), x]; });
 T('1e the yards go with the throws', () => { const y = u => S.sxEnRest('ncaaf', 'pyds', { ...QB(u), mu: 240 }, at(0.25, 7, 8, [7, 7])) / 240 * u, a = y(42) / y(22); return [a > 1.08, a]; });
 T('1f never without end, whatever was thrown (guard)', () => { const N = ['nfl', 'ncaaf'].flatMap(sp => [[0, 40], [45, 0], [0, 0]].map(([p, c]) => q(sp, 30, at(0.5, p, c, [10, 10])))); return [N.every(x => Number.isFinite(x) && x > 4 && x < 36), N.map(r2)]; });
 

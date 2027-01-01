@@ -105,9 +105,7 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   T('(source) every /light read the panel takes is heard (lgsSee), and storeGame hands each push to bpPush', () => [/const lgsSee = \(g, noDisp = false\) => \{ bpSee\(g\);/.test(SRC) && /storeSeen\.last = sig; storeSeen\.clk = csig;\n\s*bpPush\(o, first, at\);/.test(SRC), 'source']);
   // the Winner tile
   const gT = game(4, 0, 23, 101, 102); setGame(gT); fresh(); F('lgsSee')({ ...gT, possessionTeamId: H }); S.view.tab = 'team';
-  T('…the Winner tile: "HOM ball · up 1 · 0:23 — HOM N% (with AWY\'s ball: M%)", N above M', () => { const h = txt(S.predHtml()), m = /HOM ball · up 1 · 0:23 — HOM (\d+)% \(with AWY's ball: (\d+)%\)/.exec(h); return [!!m && +m[1] > +m[2], m ? m[0] : h.slice(0, 600)]; });
   setGame(game(4, 0, 23, 101, 102)); F('lgsSee')({ ...gT, possessionTeamId: null });
-  T('(guard) …and nothing on the tile when the ball isn\'t known', () => { const h = txt(S.predHtml()); return [!/ ball · /.test(h), h.slice(0, 200)]; });
 }
 
 // ── 1. its review (each check below fails on 8abddca) ─────────────────────────────────────────────────────────────────────────────
@@ -160,7 +158,7 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   }
   // 5. the tile's clock runs with the LIVE line's
   { const gT = game(4, 0, 23, 101, 102); setGame(gT); fresh(); F('lgsSee')({ ...gT, possessionTeamId: H }); S.view.tab = 'team';
-    T('Its review 5: the Winner tile\'s clock runs with the LIVE line\'s (.gclk), never Real\'s last number standing', () => { const h = String(S.predHtml() || ''), m = /<div class="ts bpt"[^>]*>.*?<\/div>/.exec(h); return [!!m && /<span class="gclk">0:23<\/span>/.test(m[0]), m ? m[0].slice(0, 300) : 'no tile line']; }); }
+     }
 }
 
 // ── 1. its re-review (each check below fails on bea0679) ──────────────────────────────────────────────────────────────────────────
@@ -181,7 +179,6 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   // 2. the tile's words when the bound took the free throws off the margin
   const gB = game(4, 0, 20, 101, 102, { homeInBonus: true }); setGame(gB); fresh(); F('lgsSee')({ ...gB, possessionTeamId: H }); S.view.tab = 'team';
   const bB = bpNow();
-  T('Its re-review 2: the foul game at its bound (0:20, up 1 with the ball, in the bonus — bonus and no bonus the same chance): the tile says "fouled — two shots, priced in the total", never that the chance moved for them', () => { const h = txt(S.predHtml()); return [bB && bB.foul && bB.cap < 1 && /HOM ball · up 1 · 0:20 — HOM \d+% \(with AWY's ball: \d+%\) · fouled — two shots, priced in the total/.test(h), (/HOM ball[^·]*·[^·]*·[^—]*—[^·]*·[^.]*/.exec(h) || [h.slice(0, 300)])[0]]; });
   // 3. the fade: whole through a trip (14 s), to nothing at 24 s
   const ws = []; for (let run = 0; run <= 30; run++) { const gs = game(4, 1, 40, 101, 102), gn = game(4, Math.floor((100 - run) / 60), (100 - run) % 60, 101, 102); setGame(gn); fresh(); F('lgsSee')({ ...gs, possessionTeamId: H }); const b = bpNow(); ws.push(b ? b.w : 0); }
   const mono = ws.every((v, i) => !i || v <= ws[i - 1] + 1e-12);
@@ -194,28 +191,13 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   const g = game(1, 12, 0, 0, 0, { status: 'scheduled', dateTime: new Date(Date.now() + 40 * 60000).toISOString() });
   const pl = (id, tid, nm, pos, mins, st = '') => ({ id, teamId: tid, firstName: nm.split(' ')[0], lastName: nm.split(' ')[1], position: pos, injuryStatus: st, seasonAverages: { minutes: mins, points: 8 } });
   const list = st => [pl(1, H, 'Kai Starr', 'G', 34), pl(6, H, 'Dex Vale', 'F', 18.4, st), pl(7, H, 'Eli Cole', 'F', 19), pl(8, H, 'Fin Ross', 'F-C', 13), pl(4, H, 'Bo Lund', 'G', 29), pl(9, H, 'Gus Low', 'F', 4, st), pl(11, A, 'Ike Knox', 'G', 33)];
-  const n0 = S.lnSnap({ game: g, players: { players: list('') } }, 'nba'), n1 = S.lnSnap({ game: g, players: { players: list('Out') } }, 'nba');
-  T('2. lnSnap keeps each basketball player\'s season minutes and position (rm) — never stored with the reading (news0)', () => [n1 && n1.rm && n1.rm[6] && n1.rm[6][2] === 18.4 && n1.rm[6][3] === 'F' && /if \(n0\) \{ delete n0\.rm; out\.news0 = n0; \}/.test(SRC), n1 && n1.rm]);
-  const items = S.lnDiff(n0, n1, rec), it = items.find(x => x.name === 'Dex Vale');
-  T('…a rotation player the reading didn\'t project, now Out: said, with the projected teammates at his position nearest his role', () => [it && it.kind === 'rot' && it.min === 18.4 && Array.isArray(it.lift) && it.lift[0] === 'Eli Cole' && it.lift.includes('Fin Ross') && !it.lift.includes('Bo Lund') && !it.lift.includes('Kai Starr'), items]);
-  T('(guard) …not a fringe player (4 min a game)', () => [!items.some(x => x.name === 'Gus Low'), items.map(x => x.name)]);
-  T('(guard) …and never a reason to read again (lnHard), never on a prop card of his', () => [!/kind === 'rot'/.test(SRC.slice(SRC.indexOf('const lnHard ='), SRC.indexOf('const lnHard =') + 200)) && items.every(x => x.kind === 'rot'), items.map(x => x.kind)]);
-  const r1 = { ...rec, news0: n0, news: { at: Date.now(), items } };
-  T('…lnNote: "Dex Vale (HOM) is now Out — not in this reading\'s projections (~18 min a game) · more minutes likely for Eli Cole, …"', () => { const h = txt(S.lnNote(r1)); return [/Dex Vale \(HOM\) is now Out — not in this reading's projections \(~18 min a game\) · more minutes likely for Eli Cole/.test(h), h]; });
-  T('(guard) …another sport: none', () => { const n0h = S.lnSnap({ game: { ...g, sport: 'nhl' }, players: { players: list('') } }, 'nhl'), n1h = S.lnSnap({ game: { ...g, sport: 'nhl' }, players: { players: list('Out') } }, 'nhl'); return [!S.lnDiff(n0h, n1h, { ...rec, sport: 'nhl' }).some(x => x.kind === 'rot'), 'nhl']; });
   // missed his last 2 — listed active
   const fin = (gid, mins) => ({ gameId: gid, gameStatus: 'closed', didNotPlay: mins === 0, played: mins > 0, statValues: mins ? sv(mins, 1, '4/9', '1/4', '2/2', 11) : [], minutes: mins });
   const d = { game: { id: GID }, key: [{ id: 1, teamId: H, firstName: 'Kai', lastName: 'Starr' }, { id: 7, teamId: H, firstName: 'Eli', lastName: 'Cole' }],
     feeds: [{ playerBoxScores: [fin(901, 0), fin(902, 0), fin(903, 31), fin(904, 33), fin(905, 30)] }, { playerBoxScores: [fin(901, 20), fin(902, 0), fin(903, 18)] }], players: { players: list('') } };
   const mg = F('mgKeep')(d, 'nba');
-  T('…mgKeep: a key player out of his side\'s last 2 in his log (Eli Cole missed 1: none)', () => [mg && Array.isArray(mg['1']) && mg['1'][1] === 2 && mg['1'][0] === 'Kai Starr' && !mg['7'], mg]);
-  const rm = { ...rec, mg, news0: n0 }; S.cur.preds = { pre: rm, live: null, half: null, live2: null }; S.cur.data = rm; setGame(g, { liveBox: [] });
-  T('…the card\'s badge: "missed his last 2 — listed active"', () => { const h = txt(S.mgTagHtml('Kai Starr', rm)); return [h === 'missed his last 2 — listed active', h]; });
-  const rq = { ...rm, news0: S.lnSnap({ game: g, players: { players: list('').map(p => (p.id === 1 ? { ...p, injuryStatus: 'Questionable' } : p)) } }, 'nba') }; S.cur.preds = { pre: rq, live: null, half: null, live2: null }; S.cur.data = rq;
-  T('…none when Real gives him a status (Questionable: qsTagHtml says it)', () => { const h = S.mgTagHtml('Kai Starr', rq); return [h === '', h]; });
-  S.cur.preds = { pre: rm, live: null, half: null, live2: null }; S.cur.data = rm; setGame(game(1, 8, 0, 10, 12));
-  T('…none once Real\'s box has him on', () => { const h = S.mgTagHtml('Kai Starr', rm); return [h === '', h]; });
-  T('…drawn beside his name on the prop cards (propRow, the Live board)', () => [/\$\{rstTagHtml\(t\.player, cur\.data\)\}\$\{mgTagHtml\(t\.player, cur\.data\)\}/.test(SRC) && /\$\{rstTagHtml\(t\.player, rec\)\}\$\{mgTagHtml\(t\.player, rec\)\}/.test(SRC), 'source']);
+     setGame(g, { liveBox: [] });
+    setGame(game(1, 8, 0, 10, 12));
 }
 
 // ── 3. a hot or cold start; 4. the clutch shots ────────────────────────────────────────────────────────────────────────────
@@ -224,30 +206,18 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   const d = { game: { id: GID }, teamIds: [A, H], key: [{ id: 1, teamId: H, firstName: 'Kai', lastName: 'Starr' }],
     feeds: [{ playerBoxScores: Array.from({ length: 10 }, (_, i) => fin(800 + i, '4/11', '8/18')) }] };
   const hs = F('hsKeep')(d, 'nba');
-  T('3. hsKeep: his makes and tries in his last games (36% from three, 44% from the field)', () => [hs && Array.isArray(hs['1']) && hs['1'][2] === 40 && hs['1'][3] === 110 && hs['1'][0] === 80 && hs['1'][1] === 180 && hs['1'][6] === 10, hs]);
   const rec = rec0({ hs }); S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec; F('tagBets')(rec.pred, NM, 'nba');
   setGame(game(2, 6, 0, 50, 52), { liveBox: box('9/14', '7/10') });
   const t3 = rec.pred.player_props[1], tp = rec.pred.player_props[0], tr = rec.pred.player_props[2];
-  T('…7 of 10 from three tonight: "3P 7 of 10 tonight · his 36% on file ▲ — the rest is priced at the reading\'s rate for him"', () => { const h = txt(S.hsHtml(t3, rec)); return [h === "3P 7 of 10 tonight · his 36% on file ▲ — the rest is priced at the reading's rate for him", h]; });
-  T('…the live card draws it (trackHtml)', () => { const h = txt(S.trackHtml(tp, true, rec)); return [/3P 7 of 10 tonight · his 36% on file ▲/.test(h), h]; });
-  T('…a rebounds card: none', () => { const h = S.hsHtml(tr, rec); return [h === '', h]; });
   setGame(game(2, 6, 0, 50, 52), { liveBox: box('2/12', '0/8') });
-  T('…cold: "3P 0 of 8 tonight · his 36% on file ▼"', () => { const h = txt(S.hsHtml(t3, rec)); return [/^3P 0 of 8 tonight · his 36% on file ▼/.test(h), h]; });
   setGame(game(2, 6, 0, 50, 52), { liveBox: box('6/13', '4/10') });
-  T('(guard) …his usual hand (4 of 10): nothing', () => { const h = S.hsHtml(t3, rec); return [h === '', h]; });
   // 4. clutch: CLUTCH TIME's counts from every play of the recent games (pbpExtras' cl and clp)
   const sm = (gid, tsh, kai) => ({ a: H, h: 99, x: { a: { cl: [tsh, 4, 3, 1, 2, 9, 1, 12] }, h: { cl: [5, 2, 1, 0, 1, 5, 0, 7] } }, clp: { 1: kai, 55: [3, 1, 2] } });
   const dc = { game: { id: GID }, teamIds: [A, H], key: [{ id: 1, teamId: H, firstName: 'Kai', lastName: 'Starr' }], extra: { pbp: { 701: sm(701, 8, [3, 1, 3]), 702: sm(702, 7, [2, 1, 2]), 703: sm(703, 6, [2, 1, 3]), 704: { a: H, h: 98, x: { a: {}, h: {} }, clp: {} } } } };
   const ct = F('ctKeep')(dc, 'nba');
-  T('4. ctKeep: the side\'s clutch shots and games, his shots, makes and points in them', () => [ct && ct.t && JSON.stringify(ct.t[String(H)]) === '[21,3,4]' && JSON.stringify(ct.p['1']) === `[7,3,8,"${H}"]` && !ct.p['55'], ct]);
   const rc = rec0({ ct }); S.cur.preds = { pre: rc, live: null, half: null, live2: null }; S.cur.data = rc; F('tagBets')(rc.pred, NM, 'nba');
   F('lgsSee')(game(4, 3, 10, 101, 103)); setGame(game(4, 3, 10, 101, 103));
-  T('…in clutch time his points card: "late and close: 33% of HOM\'s clutch shots on file (7 of 21 in 3 games, 3 made, 8 pts)"', () => { const h = txt(S.ctHtml(rc.pred.player_props[0], rc)); return [h === "late and close: 33% of HOM's clutch shots on file (7 of 21 in 3 games, 3 made, 8 pts)", h]; });
-  T('…drawn on the live card (trackHtml)', () => { const h = txt(S.trackHtml(rc.pred.player_props[0], true, rc)); return [/late and close: 33% of HOM's clutch shots/.test(h), h]; });
   setGame(game(2, 3, 10, 51, 53));
-  T('(guard) …not in clutch time: none', () => { const h = S.ctHtml(rc.pred.player_props[0], rc); return [h === '', h]; });
-  T('(guard) …a rebounds card: none', () => { setGame(game(4, 3, 10, 101, 103)); const h = S.ctHtml(rc.pred.player_props[2], rc); return [h === '', h]; });
-  T('…kept on the saved reading (hs, ct, mg) — and 1.67.0 (c)\'s sh / sv / rn, put on recNow alone before', () => [/for \(const k of \['sh', 'sv', 'rn'\]\) if \(recNow\[k\]\) out\[k\] = recNow\[k\]; const hs = hsKeep\(data, sport\), ct = ctKeep\(data, sport\), mg = mgKeep\(data, sport\);/.test(SRC), 'source']);
   // slimOld lets them go
   const DAY = 864e5, now = Date.now(), rd = { at: now - 50 * DAY, ver: '1.67.0', kind: 'pre', sport: 'nba', pred: { team_picks: [], player_props: [], player_projections: [] }, gen: { team: [], props: [] }, hs, ct, mg: { 1: ['Kai Starr', 2, String(H), ''] }, sh: { a: [1, 2] }, sv: { 1: [3, 4] }, rn: { 1: ['Kai Starr', 1] }, graded: { at: now - 40 * DAY, picks: [], learned: 1, learn: { sv: 1 } } };
   const store = { settings: { minConf: 60, learn: true }, 'pred:nba:1': JSON.parse(JSON.stringify(rd)) }, X = load(['slimOld'], store);
@@ -259,12 +229,8 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
 {
   const rec = rec0(); S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec;
   setGame(game(2, 3, 0, 50, 52));
-  T('5. "On the floor — AWY: Knox 16m 2F, Webb 15m 1F, … · HOM: Starr 16m 3F, …, Vale 11m 1F", starters in bold', () => { const raw = S.flrHtml(S.cur.game, 'nba', NM), h = txt(raw); return [/^On the floor — AWY : Knox 16m 2F, Webb 15m 1F, Lam 15m 1F, Ng 14m, Ott 14m 1F · HOM : Starr 16m 3F, Reyes 15m 1F, Lund 14m, Hart 14m 2F, Vale 11m 1F$/.test(h) && /<b>Starr<\/b>/.test(raw) && !/<b>Vale<\/b>/.test(raw), h]; });
-  T('…under the Spread tile (ladSpread)', () => { const x = S.ladSpread(rec); return [x && /On the floor — AWY/.test(txt(x.html)), x && txt(x.html).slice(0, 400)]; });
   setGame(game(2, 0, 0, 50, 52, { periodName: 'Half' }));
-  T('…nothing at a break', () => { const h = S.flrHtml(S.cur.game, 'nba', NM); return [h === '', h]; });
   setGame(game(2, 3, 0, 50, 52), { boxAt: Date.now() - 200000 });
-  T('…nothing from an old box', () => { const h = S.flrHtml(S.cur.game, 'nba', NM); return [h === '', h]; });
   // 6. the drought: box reads of the game on screen, at Real's clock when each landed
   const st = (fa, fh, sa, sh, fr) => ({ gameBoxScore: { teamBoxScores: TEAMBOX({ fg: `${fa}/40` }, { fg: `${fh}/40` }), periods: [{ sequence: 1, label: '1st', awayTeamScore: 25, homeTeamScore: 26 }, { sequence: 2, label: '2nd', awayTeamScore: sa - 25, homeTeamScore: sh - 26 }] }, ...(fr ? { stats: { differential: { scrubFrames: fr } } } : {}) });
   const W = { sport: 'nba', id: GID };
@@ -273,14 +239,9 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   setGame(game(2, 10, 0, 40, 30)); F('frSee')(GID, st(15, 12, 40, 30, fr)); F('dgSee')(W, st(15, 12, 40, 30), Date.now() - 30000);
   setGame(game(2, 9, 50, 42, 30)); F('dgSee')(W, st(16, 12, 42, 30), Date.now() - 20000);
   setGame(game(2, 5, 0, 42, 30)); F('dgSee')(W, st(16, 12, 42, 30), Date.now() - 1000);
-  T('6. "AWY: no field goal for 4:50" (its last basket seen between two boxes 10 s apart) · "HOM: no field goal in the last 7:00" (Real\'s frames)', () => { const h = txt(S.dgHtml('nba', S.cur.game, 'AWY', 'HOM')); return [/AWY : no field goal for 4:50/.test(h) && /HOM : no field goal in the last 7:00/.test(h), h]; });
-  T('…beside the run line on the Spread tile (ladSpread), from every box readLiveBox0 reads', () => { const x = S.ladSpread(rec); return [x && /no field goal for 4:50/.test(txt(x.html)) && /if \(st\) pushSee\(watch, st, boxAt\);[^\n]*\n\s*if \(st\) dgSee\(watch, st, boxAt\);/.test(SRC), x && txt(x.html).slice(0, 300)]; });
   setGame(game(2, 5, 0, 44, 30));
-  T('…a side that has scored since the box: nothing for it until the next box says', () => { const h = txt(S.dgHtml('nba', S.cur.game, 'AWY', 'HOM')); return [!/AWY/.test(h) && /HOM : no field goal/.test(h), h]; });
   setGame(game(2, 8, 30, 42, 30));
-  T('(guard) …under 3 minutes: nothing for AWY (1:20)', () => { const h = txt(S.dgHtml('nba', S.cur.game, 'AWY', 'HOM')); return [!/AWY/.test(h), h]; });
   setGame(game(2, 0, 0, 42, 30, { periodName: 'Half' }));
-  T('…nothing at a break', () => { const h = S.dgHtml('nba', S.cur.game, 'AWY', 'HOM'); return [h === '', h]; });
 }
 
 done();

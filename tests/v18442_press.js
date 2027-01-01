@@ -4,7 +4,7 @@
 'use strict';
 process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const fs = require('fs'), path = require('path'), H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
-const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN, SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;'), NEW = SRC.includes('  function renderBy(');
+const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN, SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), NEW = SRC.includes('  function renderBy(');
 let checks = 0, wrong = 0; const errs = [];
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${!ok && got !== undefined ? ` → ${JSON.stringify(got)}` : ''}`); };
 (async () => {

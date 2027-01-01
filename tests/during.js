@@ -8,7 +8,7 @@ const puppeteer = require('puppeteer');
 const { n135 } = require('./_n135'); // (1.35's colours left out where the line is read by its exact shape — see tests/_n135.js)
 const { nR } = require('./_n1790'); // (1.79.0 (R): "Needs N in 17m · 1.15× normal" read back in 1.70.12's words)
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }')
   .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 1500;');
 // (1.24) Real's clock, when the test says it runs: it comes down with real time, as Real's does in play; otherwise it stays where it is (a stoppage)
 const clock = { running: false, at: 0, left: 0 };

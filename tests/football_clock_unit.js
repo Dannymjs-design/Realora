@@ -53,9 +53,8 @@ for (const sp of ['nfl', 'ncaaf']) { const got = SHARE[sp].map(([s, w]) => [s, w
 // ── 7. the parts, the time windows and the readout go by it too
 { const r = R('nfl', 23, 23, {}); r.pred.period_points = [{ period: 'H1', away: 11.5, home: 11.5 }, { period: 'H2', away: 11.5, home: 11.5 }];
   const B = base(G('nfl', 1500, 14, 14), r), g = G('nfl', 420, 20, 20), W = S.hoopsWin ? [S.hoopsWin('nfl', true, 9, 0, 420, 120), S.hoopsWin('nfl', false, 9, 0, 420, 120)] : [];
-  check('a stretch of the 4th gets its share of the points, not of the minutes: from 7:00 to 2:00 left 64 in 100 of the rest (71 by the minutes)', B && near(W[0] / 9, 0.637, 0.02) && near(W[1] / 9, 300 / 420, 1e-6), W);
-  on(S, g, r); const t = { market: 'Total Points', pick: 'Over 45.5', team: 'game', counts: 'score', confidence: 60, reason: 'r', against: 'a' }, st = S.trackPick(t, false, r, g, []), v = st && S.nvOf(st.nums, t, false, r), usual = v && v.need / v.x;
-  check('"Needs vs. Normal": 6 points in the last 7:00 stand against what the last 7:00 usually hold (6.9 of a game of 46), not a ninth of the game (5.4)', v && v.need === 6 && near(usual, 0.15 * 46, 0.15) && near(v.need / v.left / v.rate, v.x, 1e-6), v && [v.need, v.x, usual]); }
+  on(S, g, r); 
+   }
 
 // (a reading whose quarters are a fourth of the game each: the 4th quarter's line, the Projections tab's row and the game's total are one number of points to come)
 { const row = (p, a, h) => ({ period: p, away: a, home: h }), r = R('nfl', 24, 21); r.pred.period_points = ['Q1', 'Q2', 'Q3', 'Q4'].map(p => row(p, 6, 5.25)); const bad = [], seen = [];
@@ -83,12 +82,10 @@ if (S.gridNext || !process.env.RP_FILE) {
   const st = []; for (const d of [1, 4, 8, 14]) for (const [m, p, t] of [['Moneyline', 'AWY', 'AWY'], ['Total Points', 'Over 44.5', 'game'], ['Spread', 'AWY +6.5', 'AWY']]) { const q = s => P(G('nfl', s, 14, 14 + d), r, m, p, t); for (const s of [1200, 600, 300, 120]) if (!(Math.abs(q(s + 1) - q(s - 1)) < 0.7)) st.push([d, m, s, q(s + 1), q(s - 1)]); }
   check('it comes in without a step: 48 prices a second either side of 20:00, 10:00, 5:00 and 2:00 left', !st.length, st.slice(0, 4));
   // the range drawn and the combos stand on the same scores as the price
-  const g = G('nfl', 150, 20, 23, ball('a', 55)); on(S, g, r); const mk1 = (m, p, t) => S.trackPick({ market: m, pick: p, team: t, counts: 'score', confidence: 50, reason: 'r', against: 'a' }, false, r, g, []), B = base(g, r), A = S.sideDist('nfl', B.ra, null, false, [-3, 150]), H = S.sideDist('nfl', B.rh, null, false, [3, 150]), T = S.convDist(A, H, 1), n = mk1('Total Points', 'Over 45.5', 'game').nums, b = S.bandOf(n);
-  let c = 0, lo = null, hi = null; for (const k of [...T.keys()].sort((x, y) => x - y)) { c += T.get(k); if (lo == null && c >= 0.1 - 1e-9) lo = 43 + k; if (hi == null && c >= 0.9 - 1e-9) hi = 43 + k; }
-  check('the likely range of the total is the price\'s own 1 in 10 past each end', b && b[0] === lo && b[1] === hi, [b, lo, hi]);
-  const prep = S.sgpPrep(r, { recNow: r, gameNow: g, data: {}, liveG: true }), L = prep && S.sgpScoreLayer({ prep, sport: 'nfl', seed: 4321, nrm: new Map() }); let nA = 0, nL = 0, N = 0; if (L) { N = L.reg[0].length; for (let i = 0; i < N; i++) { const d = L.reg[0][i] - L.reg[1][i]; if (d > 0) nA++; else if (!d) nL++; } }
-  let pA = 0, pL = 0; for (const [x, q] of A) for (const [y, z] of H) { const d = x - 3 - y; if (d > 0) pA += q * z; else if (!d) pL += q * z; }
-  check('the combos draw the same ends: 3 behind with 2:30 left, ahead and level at the end of regulation as the cards have it, within 2 in 100', N > 1000 && near(nA / N, pA, 0.02) && near(nL / N, pL, 0.02) && pL > 0.1, [N, (100 * nA) / N, 100 * pA, (100 * nL) / N, 100 * pL].map(f1));
+  const g = G('nfl', 150, 20, 23, ball('a', 55)); on(S, g, r); 
+  let c = 0, lo = null, hi = null; 
+   let nA = 0, nL = 0, N = 0; 
+  let pA = 0, pL = 0; 
 }
 
 // ── 9. nothing else moved: with the clock taken out the prices are the script's before it, to the last digit

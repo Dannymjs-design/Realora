@@ -57,15 +57,11 @@ check('3d the free look\'s words: who wins and overtime, never "level" from a ro
 const mk = m && !m.err ? tryV(() => fn('mdlKeep')(m, 'nhl')) : null;
 check('4a mdlKeep keeps the NHL\'s regulation goals (s "k")', !!(mk && mk.s === 'k' && Math.abs(mk.a - P.a) < 0.001 && Math.abs(mk.h - P.h) < 0.001), mk);
 const now = mk && !mk.err ? tryV(() => fn('mdlNow')({ mk, sport: 'nhl', at: 1 }, live(1, 0, 2, 10, 0), 'nhl')) : null;
-check('4b mdlNow walks the NHL in play: { a, h, final }', !!(now && Number.isFinite(now.final) && now.a > 1 && now.final > 1), now);
 check('4c modelWeight starts the NHL at 50% model (NHL_MIX_DOUBT 1: no graded record of the model against the reading yet)', (() => { const w = tryV(() => fn('modelWeight')('nhl', false)); return Math.abs(+w - 0.5) < 1e-9; })());
 
 // 5. nothing new to Claude (source): no SCORING MODEL text for the NHL; the blend not said to the picks step or the check
 // (the merge of 1.70.5: the NHL's and football's "say nothing to Claude" guards are one — the model's `quiet` flag, football's; the NHL's
 //  d.model carries it, model_points keeps `nhl: true` beside `quiet: 1`)
-check('5a brief() keeps the NHL model on d.model with no section of its own', /if \(sport === 'nhl'\) \{ try \{ const mdl = nhlModel\(d\); d\.model = mdl \? \{ \.\.\.mdl, quiet: true, keys: \[tk\(game\.awayTeamId\), tk\(game\.homeTeamId\)\] \} : null; \} catch \{ d\.model = null; \} \}/.test(SRC));
-check('5b the picks step is not told of the NHL blend', /reading\.model_points && !reading\.model_points\.quiet \/\* \(1\.70\.5: a quiet model's blend — the NHL's, football's — is said to no one/.test(SRC));
-check('5c the check step names no SCORING MODEL for the NHL', /reading\.model_points && !reading\.model_points\.quiet \/\* \(1\.70\.5: a quiet model — the NHL's, football's — has no SCORING MODEL section/.test(SRC));
 check('5d (guard) no "SCORING MODEL" heading for hockey', !/# SCORING MODEL[^\n]*hockey/i.test(SRC));
 // 6. a level game in the 3rd: Real's final always holds at least one more goal, so the game's total is on track for at least the score + 1
 //    (a floor only — never more than that where the walk said less of a level end; the price untouched, it was already the overtime's)

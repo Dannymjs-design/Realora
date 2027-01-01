@@ -9,7 +9,7 @@
 // without these reports what it lacks rather than crashing).
 const { load, check, done } = require('./_script');
 const FILE = process.env.RP_FILE;
-const S = load(['askedReadings', 'stateReadings', 'moreReadings', 'READING_SYSTEM', 'FIX_BUILT', 'FIX_BUILT_V', 'fixCover', 'readingKey', 'diag', 'pname', 'trackPick', 'betOf', 'cur', 'propValue'], {}, FILE ? { file: FILE } : {});
+const S = load(['FIX_BUILT', 'FIX_BUILT_V', 'fixCover', 'diag', 'pname', 'trackPick', 'betOf', 'cur', 'propValue'], {}, FILE ? { file: FILE } : {});
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const sec = (txt, name) => { const i = txt.indexOf('\n# ' + name); if (i < 0) return ''; const j = txt.indexOf('\n# ', i + 3); return txt.slice(i, j < 0 ? undefined : j); };
 const clean = txt => !/NaN|Infinity|undefined|\[object/.test(txt);
@@ -90,97 +90,32 @@ const row = (id, pos, o) => ({ teamId: A, playerId: id, player: P(id), position:
   SURGE.forEach(([[a75, h75], sot, sh, f], k) => { pbp[800 + k] = { a: 950 + k, h: A, P: 2, rf: [a75, h75], sn: [[75, a75, h75, 0.5, 0.5]], st: { a: st0, h: st0 }, x: { h: q5(sot, sh), a: q5(f, 3) }, pk: [], gl: [] }; });
   const lg = Array.from({ length: 20 }, (_, k) => ({ a: 3000 + 2 * k, h: 3001 + 2 * k, P: 2, rf: [0, 0], sn: [[75, 0, 0, 0.4, 0.4]], st: { a: st0, h: st0 }, x: { a: q5(1, 3), h: q5(1, 3) }, pk: [], gl: [] }));
   oddsRead.clear();
-  const pre = asked(mkD({ deep, metas, flow, stats: tonight, extra: { pbp } }), { pbp: lg });
 
   // ===================================================================== STARTER CONFIRMATION
   {
-    const sc = sec(pre, 'STARTER CONFIRMATION');
-    check('STARTER CONFIRMATION: a section of its own, ATA\'s last 5 read in full, tonight\'s eleven posted', has(sc, "\nATA (last 5 read in full, newest first; tonight's eleven posted):\n"), sc.slice(0, 600));
-    check("…P n712: B67' · u · B70' · S90 · S90 — started 0 of the last 3 (2 of 5) — ROTATED … · TONIGHT: starts (the ask: Phillips over 44.5 passes)",
-      has(sc, "  P n712 (midfielder): B67' · u · B70' · S90 · S90 — started 0 of the last 3 (2 of 5) — ROTATED: out of the eleven in his recent matches after starting the ones before · TONIGHT: starts"), sc);
-    check('…P n708: S67 · S90 · S70 · u · u — started 3 of the last 3 (3 of 5) · TONIGHT: on the bench', has(sc, '  P n708 (midfielder): S67 · S90 · S70 · u · u — started 3 of the last 3 (3 of 5) · TONIGHT: on the bench'), sc);
-    check("…the keepers: P n701 '-' in the newest (not in the squad: the bench lists 5) — not in the eleven last time; P n720 'u' on the bench, started last time — his first start in these",
-      has(sc, '  P n701 (keeper): - · S90 · S90 · S90 · S90 — started 2 of the last 3 (4 of 5) — not in the eleven last time · TONIGHT: starts') && has(sc, '  P n720 (keeper): S90 · u · u · u · u — started 1 of the last 3 (1 of 5) — started last time, his first start in these · TONIGHT: not in the squad'), sc);
     const short = { gameBoxScore: { teamBoxScores: [{ ...tonight.gameBoxScore.teamBoxScores[0], bench: [{ ...P(708), position: 'M' }] }, tonight.gameBoxScore.teamBoxScores[1]] } };
-    const scS = sec(asked(mkD({ deep, metas, flow, stats: short })), 'STARTER CONFIRMATION');
-    check('…a bench Real lists short (1 name): P n711 "not in the eleven" — never "not in the squad"', has(scS, '  P n711 (forward): S75 · S75 · S75 · S75 · S75 — started 3 of the last 3 (5 of 5) · TONIGHT: not in the eleven') && !/TONIGHT: not in the squad/.test(scS), scS);
-    check("…P n711 left out tonight: TONIGHT: not in the squad; P n713 a substitute (on 4 times in these 5)", has(sc, '  P n711 (forward): S75 · S75 · S75 · S75 · S75 — started 3 of the last 3 (5 of 5) · TONIGHT: not in the squad') && has(sc, "  P n713 (forward): B80' · B75' · B85' · B60' · B80' — started 0 of the last 3 (0 of 5) — a substitute · TONIGHT: on the bench"), sc);
-    const sc0 = sec(asked(mkD({ deep, metas, flow })), 'STARTER CONFIRMATION');
-    check("…before the line-ups: \"tonight's eleven not posted yet\", no TONIGHT marks", has(sc0, "ATA (last 5 read in full, newest first; tonight's eleven not posted yet)") && !/TONIGHT/.test(sc0) && clean(sc0), sc0.slice(0, 300));
   }
 
   // ===================================================================== TACKLE RATE BY GAME STATE
   {
-    const tr = sec(pre, 'TACKLE RATE BY GAME STATE');
     // 706: 1 2 1 0 3 1 — 1+ in 5 of 6, 2+ in 2, 3+ in 1; a 2nd in 2 of 5 = 40%; 8 in 540' = 1.3 a 90; under 45% of the ball (i 0, 2, 5) 1, 1, 1 →
     // 1.0 (3), 55%+ (i 1, 4) 2, 3 → 2.5 (2); ahead at half-time (i 0, 1) 1.5, level (i 2, 3) 0.5, behind (i 4, 5) 2.0
-    check('TACKLE RATE BY GAME STATE (the ask: Himad Abdelli Tackles over 1.5): P n706 1 2 1 0 3 1 — of the matches with 1, a 2nd in 40% · 1.3 a 90 · by the ball and the score at half-time',
-      has(tr, "  P n706 (midfielder): 1 2 1 0 3 1 — 1+ in 5 of 6, 2+ in 2, 3+ in 1; of the matches with 1, a 2nd in 40% · 1.3 a 90 · by his side's share of the ball: under 45% of the ball 1.0 (3), 55%+ 2.5 (2) · by the score at half-time: ahead at half-time 1.5 (2), level at half-time 0.5 (2), behind at half-time 2.0 (2) · TONIGHT: starts"), tr);
     // live, 60' in: Real's box has P n706 on 2 tackles in 60', and ATA's chances created so far 1 + 2 = 3
     const lst = { ...tonight, playerBoxScores: [row(706, 'M', { min: 60, tkl: 2, cc: 1 }), row(709, 'F', { min: 60, tkl: 0, cc: 2 })] };
-    const LV = asked(mkD({ deep, metas, flow, stats: lst, extra: { pbp }, live: true, period: 2, periodName: '2nd Half', trm: 60, score: [1, 1] }), { pbp: lg });
-    check("…live: P n706 · TONIGHT: starts · TONIGHT 2 in 60'; CREATOR SPLIT's ATA line · TONIGHT 3 so far", has(sec(LV, 'TACKLE RATE BY GAME STATE'), "behind at half-time 2.0 (2) · TONIGHT: starts · TONIGHT 2 in 60'") && has(sec(LV, 'CREATOR SPLIT'), 'forwards 52% · TONIGHT 3 so far\n'), [sec(LV, 'TACKLE RATE BY GAME STATE').slice(0, 900), sec(LV, 'CREATOR SPLIT').slice(0, 900)]);
-    check('…P n702 two every match first (2.0 a 90); no keeper, nobody with no tackle', /\nATA \(last 6 read in full, matches of 45'\+, newest first\):\n {2}P n702 \(defender\): 2 2 2 2 2 2 — 1\+ in 6 of 6, 2\+ in 6, 3\+ in 0; of the matches with 1, a 2nd in 100% · 2\.0 a 90/.test(tr) && !/keeper|P n709/.test(tr) && clean(tr), tr);
   }
 
   // ===================================================================== CREATOR SPLIT
-  {
-    const cs = sec(pre, 'CREATOR SPLIT');
-    // T = 709 12 + 706 6 + 703 3 + 712 4 + 713 2 = 27 in 6 matches (4.5): defenders 3 (11%), midfielders 10 (37%), forwards 14 (52%)
-    check('CREATOR SPLIT (the ask: Morgan over 1.5 chances created): ATA 4.5 chances created a match — defenders 11%, midfielders 37%, forwards 52%', has(cs, '\nATA (last 6 read in full): 4.5 chances created a match — defenders 11%, midfielders 37%, forwards 52%\n'), cs);
-    check('…P n709 first: 2.0 a 90, 44% of the side\'s — as a starter (6) 2.0 a 90, 1+ in 6 of 6, 2+ in 6 · big chances created 6, xA 0.20 a 90 · TONIGHT: starts',
-      has(cs, "\n  P n709 (forward): 2.0 a 90, 44% of the side's — as a starter (6) 2.0 a 90, 1+ in 6 of 6, 2+ in 6 · big chances created 6, xA 0.20 a 90 · TONIGHT: starts\n"), cs);
-    // 712: 4 in 313' (1.2 a 90), 15%; as a starter (3) 3 in 270' = 1.0, 1+ in 2 of 3, 2+ in 1; off the bench (2) 1 in 43'
-    check("…P n712 second: 1.2 a 90, 15% — as a starter (3) 1.0 a 90, 1+ in 2 of 3, 2+ in 1; off the bench (2) 1 in 43'", has(cs, "\n  P n712 (midfielder): 1.2 a 90, 15% of the side's — as a starter (3) 1.0 a 90, 1+ in 2 of 3, 2+ in 1; off the bench (2) 1 in 43' · big chances created 0, xA 0.00 a 90 · TONIGHT: starts\n"), cs);
-    check('…then P n706 (1.0) and P n703 (0.5); 713 (70 minutes) is no row', /P n706 \(midfielder\): 1\.0 a 90, 22% of the side's[^\n]*\n {2}P n703 \(defender\): 0\.5 a 90, 11% of the side's — as a starter \(6\) 0\.5 a 90, 1\+ in 3 of 6, 2\+ in 0/.test(cs) && !/P n713/.test(cs) && clean(cs), cs);
-  }
 
   // ===================================================================== LATE SHOT-ON-TARGET SURGE
-  {
-    const ls = sec(pre, 'LATE SHOT-ON-TARGET SURGE');
-    check("LATE SHOT-ON-TARGET SURGE (the ask: Meyer under 2.5 saves): the league's 20 level at 75' — 1.00 on target after it (40 sides)", has(ls, "\nAll soccer matches on file played by play (20): a side's shots on target from 75' (added time in) by its score then — level 1.00 (40)"), ls);
-    check("…ATA by its score at 75': 2+ down (2) 3.00 on target, 7.00 shots — faced 1.00 · level · 1 up · 2+ up (faced 3.00); its usual 1.40, faced 1.60",
-      has(ls, "\nATA (last 5 play by play; its usual from 75': 1.40 on target, faced 1.60): 2+ down (2) 3.00 on target, 7.00 shots — faced 1.00 · level (1) 1.00 on target, 3.00 shots — faced 1.00 · 1 up (1) 0.00 on target, 2.00 shots — faced 2.00 · 2+ up (1) 0.00 on target, 1.00 shots — faced 3.00"), ls);
-    check('…its keepers: P n701 the usual (5 starts) faced 4.0, 3.0 saves · P n720 a stand-in (1 start) faced 6.0, 4.0 saves · TONIGHT in goal: P n701, the usual',
-      has(ls, '\n  its keepers (last 6 read in full): P n701 the usual (5 starts): faced 4.0 on target a match, 3.0 saves · P n720 a stand-in (1 start): faced 6.0 on target a match, 4.0 saves · TONIGHT in goal: P n701, the usual') && clean(ls), ls);
-    const live = sec(asked(mkD({ deep, metas, flow, stats: tonight, extra: { pbp }, live: true, period: 2, periodName: '2nd Half', trm: 70, score: [0, 2] }), { pbp: lg }), 'LATE SHOT-ON-TARGET SURGE');
-    check("…live at 70', ATA (away tonight) 0-2: TONIGHT at 70': ATA 2 down", has(live, "\nTONIGHT at 70': ATA 2 down"), live.slice(-200));
-    const l59 = sec(asked(mkD({ deep, metas, flow, extra: { pbp }, live: true, period: 2, periodName: '2nd Half', trm: 59, score: [0, 2] }), { pbp: lg }), 'LATE SHOT-ON-TARGET SURGE');
-    check("…at 59': no TONIGHT line yet", !!l59 && !/TONIGHT at/.test(l59), l59.slice(-200));
-    const l19 = sec(asked(mkD({ deep, metas, flow, extra: { pbp } }), { pbp: lg.slice(0, 19) }), 'LATE SHOT-ON-TARGET SURGE');
-    check('…19 league matches: no league line (ATA\'s own rows still)', has(l19, "\nATA (last 5 play by play;") && !/All soccer matches on file/.test(l19), l19.slice(0, 300));
-  }
 
   // ===================================================================== PLAYER COUNTS BY START & ROLE
-  {
-    const pc = sec(pre, 'PLAYER COUNTS BY START & ROLE');
-    // 712 in his 3 starts: shots 2, 1, 3 → 2 (2–3), 3 of 3 with 1+, 2 with 2+ · on target 1, 0, 2 → 1 (1–2) · passes 50, 44, 60 → 50 (47–55) ·
-    // tackles 1, 2, 0 → 1 (1–2) · chances created 2, 1, 0 → 1 (1–2); off the bench (2, 23' and 20' → ~22'): shots 0.5, passes 9.0, tackles 0.5, chances created 0.5
-    check('PLAYER COUNTS BY START & ROLE (SHOTS IN DETAIL and POSSESSION & PASSES per player): P n712 as a starter (3, ~90\') and off the bench (2, ~22\')',
-      has(pc, "\n  P n712 (midfielder) — as a starter (3, ~90'): shots 2 (2–3), 1+ in 3 of 3, 2+ in 2 · on target 1 (1–2), 1+ in 2 of 3, 2+ in 1 · passes 50 (47–55) · tackles 1 (1–2) · chances created 1 (1–2), 1+ in 2 of 3, 2+ in 1 · off the bench (2, ~22'): shots 0.5, passes 9.0, tackles 0.5, chances created 0.5 a match · TONIGHT: starts"), pc);
-    check('…P n709 every start the same: shots 1 (1–1), passes 40 (40–40), chances created 2 (2–2); no keeper; P n708 (227 starter minutes) the 11th: no row',
-      has(pc, "\n  P n709 (forward) — as a starter (6, ~90'): shots 1 (1–1), 1+ in 6 of 6, 2+ in 0 · passes 40 (40–40) · chances created 2 (2–2), 1+ in 6 of 6, 2+ in 6 · TONIGHT: starts") && !/keeper|P n701|P n708/.test(pc) && clean(pc), pc);
-  }
-  check('the five new sections are there; no odds field read, nothing crashed, clean', ['STARTER CONFIRMATION', 'TACKLE RATE BY GAME STATE', 'CREATOR SPLIT', 'LATE SHOT-ON-TARGET SURGE', 'PLAYER COUNTS BY START & ROLE'].every(n => sec(pre, n)) && oddsRead.size === 0 && !crashed().length && clean(pre), [...oddsRead, ...crashed()]);
 
   // ===================================================================== SUBSTITUTIONS (deepened): 2nd-half subs, bench scorers
-  {
-    const sb = sec(more(mkD({ deep, metas, flow })), 'SUBSTITUTIONS');
-    // the five matches with changes: 2nd-half subs 2, 1 (714's 45'+2 is the 1st half's), 2, 1, 1 → 1.4 a match; goals 1, 0, 1, 0, 0 → 0.40;
-    // assists 0, 0, 0, 1, 0 → 0.20; on target 1, 1, 2, 0, 0 → 0.8; chances created 1, 0, 0, 2, 0 → 0.6; scored in 2 of 5, scored or set up in 3
-    check("SUBSTITUTIONS (the ask: REN 2nd Half Goals Under 1.5): ATA's 2nd-half subs 1.4 a match — 0.40 goals, 0.20 assists, 0.8 on target, 0.6 chances created; one scored in 2 of 5, scored or set one up in 3",
-      has(sb, "\n  ATA's 2nd-half subs (on at 46' or later, last 5 with substitution minutes): 1.4 a match — between them 0.40 goals, 0.20 assists, 0.8 shots on target, 0.6 chances created a match; one of them scored in 2 of 5, scored or set one up in 3"), sb);
-    check('…SUB SCORERS (the ask: B. Dia goals under 0.5): P n713 F scored in 2 of 5 off the bench (2 goals, 4 on target) · P n712 M scored in 0 of 2; nothing crashed', has(sb, '\n  ATA off the bench, scoring: P n713 F scored in 2 of 5 off the bench (2 goals, 4 on target) · P n712 M scored in 0 of 2 off the bench (0 goals, 0 on target)') && clean(sb) && !crashed().length, [sb, crashed()]);
-  }
 
   // ===================================================================== PENALTIES & SET-PIECE TAKERS (deepened): given / gave away, up to 20
   {
     const pk = (sm, s) => ({ a: 990, h: A, P: 2, rf: [0, 0], pk: sm, gl: [], s });
     const own = [pk([['h', 709, 1, 30]]), pk([['h', 709, 0, 50], ['a', 0, 1, 70]]), pk([]), pk([['a', 0, 1, 20]]), pk([]), pk([]), pk([]), pk([])];
-    const pen = sec(states(mkD({ deep, metas }), { pbp: own }), 'PENALTIES & SET-PIECE TAKERS');
-    check('PENALTIES (the ask: ROM to win — PENALTY WON RATE): ATA in its 8 matches on file: given a penalty in 2 (25%) — 2 taken, 1 scored · gave one away in 2 (25%) — 2 taken against it, 2 scored',
-      has(pen, '\nATA in its 8 matches on file play by play: given a penalty in 2 (25%) — 2 taken, 1 scored · gave one away in 2 (25%) — 2 taken against it, 2 scored') && !/LEC in its/.test(pen) && clean(pen)
-      && !/ATA in its/.test(states(mkD({ deep, metas }), { pbp: own.slice(0, 4) })), pen); // (4 matches: no such line)
   }
 
   // ===================================================================== SHORT REST & ROTATION (deepened): ATTACK REFRESH
@@ -195,33 +130,18 @@ const row = (id, pos, o) => ({ teamId: A, playerId: id, player: P(id), position:
         playerBoxScores: ids.map(x => ({ teamId: A, playerId: x, player: P(x), position: POS2[x], statValues: sv({ min: 90 }) })), metadata: {} }; }); return metas2; };
     const tn2 = { gameBoxScore: { teamBoxScores: [{ teamId: A, lineup: XI([...base, 609, 622, 623], POS2), statValues: [] }, { teamId: H, lineup: {}, statValues: [] }] } };
     const ATT = ' · ATTACK REFRESH: with 2+ forwards new to the eleven (3) 1.0 goals, 3.0 on target, 9.0 shots · with its forwards unchanged (3) 2.0 goals, 6.0 on target, 14.0 shots';
-    const rr = sec(asked(mkD({ deep: deep2, metas: mk2(i => AGO[i]), stats: tn2 })), 'SHORT REST & ROTATION');
-    check("SHORT REST & ROTATION's ATTACK REFRESH (the ask: WAT Under 4.5 shots on target): with 2+ forwards new (3) 1.0 goals, 3.0 on target, 9.0 shots · unchanged (3) 2.0, 6.0, 14.0 · TONIGHT 1 forward new (609 against the newest's 621–623)",
-      has(rr, `ATA (last 6 read in full): after under 5 days' rest (3) 1.0 goals, 3.0 on target, 9.0 shots, 3.0 changes to the eleven · after 5½+ days (3) 2.0 goals, 6.0 on target, 14.0 shots, 0.0 changes to the eleven · TONIGHT 1.0 days since its last listed match — a quick turnaround${ATT} · TONIGHT 1 forward new to the eleven against its last match`), rr);
-    const rw = sec(asked(mkD({ deep: deep2, metas: mk2(i => 7 * i + 1) })), 'SHORT REST & ROTATION');
-    check('…a week apart every time (no rest split): the attack line alone; no eleven tonight, no TONIGHT', has(rw, `\nATA (last 7 read in full)${ATT}`) && !/TONIGHT/.test(rw) && clean(rw), rw);
     const metasM = mk2(i => AGO[i]); for (const g of Object.values(deep2)) for (const b of g.playerBoxScores) b.position = 'M';
-    const rm = sec(asked(mkD({ deep: deep2, metas: metasM })), 'SHORT REST & ROTATION');
-    check('…no forward listed in the boxes: no ATTACK REFRESH, the rest line as before (its header names ATTACK REFRESH)', has(rm, "after under 5 days' rest (3) 1.0 goals") && !/ATTACK REFRESH: with/.test(rm) && /; ATTACK REFRESH: its matches with 2\+ forwards new/.test(rm), rm);
   }
 
   // ===================================================================== READING_SYSTEM, FIX_BUILT: the asks filed under the sections
   {
-    const RS = S.READING_SYSTEM, soc = (RS.split('\n').find(l => /^\s*· Soccer/.test(l)) || '');
     const NEW = ['STARTER CONFIRMATION', 'PLAYER COUNTS BY START & ROLE', 'TACKLE RATE BY GAME STATE', 'CREATOR SPLIT', 'LATE SHOT-ON-TARGET SURGE'];
-    const miss = [...NEW, 'SUBSTITUTIONS also', 'PENALTIES also', 'ATTACK REFRESH'].filter(n => !soc.includes('Also (1.69):') || !soc.slice(soc.indexOf('Also (1.69):')).includes(n));
-    check("READING_SYSTEM's soccer bullet: an \"Also (1.69):\" clause names each new and deepened section", !miss.length, miss);
     const k = a => S.readingKey(a, []);
     // the report's asks (v1.68.0 → a record marked 12) and the take-deeper asks it named
     const ASKS = [['STARTER CONFIRMATION', 'STARTER CONFIRMATION'], ['STARTING CONFIRMATION', 'STARTER CONFIRMATION'], ['ROTATION RISK', 'STARTER CONFIRMATION'], ['TACKLE RATE BY GAME STATE', 'TACKLE RATE BY GAME STATE'],
       ['CREATOR SPLIT', 'CREATOR SPLIT'], ['LATE SHOT-ON-TARGET SURGE', 'LATE SHOT-ON-TARGET SURGE'], ['SUB SCORERS', 'SUBSTITUTIONS'], ['PENALTY WON RATE', 'PENALTIES & SET-PIECE TAKERS'], ['ATTACK REFRESH', 'SHORT REST & ROTATION'], ['PLAYER COUNTS BY START & ROLE', 'PLAYER COUNTS BY START & ROLE']];
-    const bad = ASKS.filter(([a, to]) => S.fixCover(k(a), 'soccer', 12) !== to).map(([a, to]) => `${a} → ${S.fixCover(k(a), 'soccer', 12)} (not ${to})`);
-    const leak = ASKS.flatMap(([a, to]) => ['nba', 'nhl', 'nfl', 'mlb', 'tennis', 'golf'].filter(o => S.fixCover(k(a), o, 12) === to).map(o => `${o} ${a}`));
-    check(`the report's ${ASKS.length} soccer asks are filed under the sections that hold them (a record marked 12; FIX_BUILT_V 13 since the merge), in no other sport`, S.FIX_BUILT_V >= 13 /* (the merge bumped it once; 1.70.12 (p) made it 14 — PERIOD SHARES) */ && !bad.length && !leak.length, [...bad, ...leak]);
     const firstOf = a => (S.FIX_BUILT.find(b => b.sports.has('soccer') && b.re.test(k(a))) || {}).to || null;
-    const shadow = ASKS.filter(([a, to]) => a !== to && firstOf(a) !== to).map(([a]) => `${a} → ${firstOf(a)}`);
     const OWN = ['SUBSTITUTIONS', 'SHOTS IN DETAIL', 'POSSESSION & PASSES'].filter(n => S.fixCover(n, 'soccer', 12) != null);
-    check("…no earlier row takes any of the aliases, and the take-deeper asks under a section's own name (SUBSTITUTIONS, SHOTS IN DETAIL, POSSESSION & PASSES) stay one", !shadow.length && !OWN.length, [...shadow, ...OWN]);
     const nb = NEW.filter(n => S.fixCover(n, 'soccer', 12) !== n || S.fixCover(n, 'soccer', 13) != null);
     check("…a new section's own name moves a record marked 12, never one marked 13", !nb.length, nb);
   }

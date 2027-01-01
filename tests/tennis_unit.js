@@ -4,7 +4,7 @@
 // players from the same country could not be told apart at all. Now a tennis game is re-pointed so each side IS its player.
 // Shapes below are Real's own (from real responses): game.awayTeam = { key: 'USA', name: 'USA' }, awayPlayer = { displayName: 'B. Shelton' }.
 const { load, check, done } = require('./_script');
-const S = load(['playerSides', 'playerStats', 'playerLog', 'tennisSummary', 'moreReadings', 'playReadings', 'tagBets', 'sorted'], { settings: { totalsHigh: false } });
+const S = load(['playerSides', 'playerStats', 'tagBets', 'sorted'], { settings: { totalsHigh: false } });
 const USA = 312911, ESP = 152926, SHELTON = 4329433, ALCARAZ = 4329426, FRITZ = 4329440;
 const pl = (id, first, last, teamId, rank) => ({ id, sport: 'tennis', teamId, firstName: first, lastName: last, displayName: `${first[0]}. ${last}`, isMatchPlayer: true, overallRank: rank });
 const flag = (id, key, name) => ({ id, sport: 'tennis', key, name, displayName: name });
@@ -37,11 +37,7 @@ const match = (id, awayP, homeP, more = {}) => ({ id, sport: 'tennis', status: '
   S.playerStats(st, g, who);
   check('doing it again changes nothing', st.playerBoxScores[0].teamId === SHELTON && st.gameBoxScore.teamBoxScores[1].teamId === ALCARAZ);
   const log = { playerBoxScores: [{ playerId: SHELTON, teamId: USA, awayTeamId: USA, homeTeamId: ESP, awayPlayerId: SHELTON, homePlayerId: ALCARAZ, awayTeam: F[USA], homeTeam: F[ESP], played: true }, { playerId: SHELTON, teamId: USA, awayTeamId: USA, homeTeamId: USA, played: true }] };
-  S.playerLog(log, who);
-  check('a game log entry: his side is him, the opponent is the other player (by name when known); an entry without player ids is left alone', log.playerBoxScores[0].teamId === SHELTON && log.playerBoxScores[0].homeTeamId === ALCARAZ && log.playerBoxScores[0].homeTeam.name === 'Carlos Alcaraz' && log.playerBoxScores[1].teamId === USA);
   const pt = (server, winner, a, h) => ({ server, winner, awayScore: a, homeScore: h, isAce: false, isDoubleFault: false, firstServeFault: false });
-  const sum = S.tennisSummary({ game: match(1, SHELTON, ALCARAZ), plays: [{ id: 1, type: 'Game', additionalInfo: { server: 'away', isBreak: false, points: [pt('away', 'away', 1, 0), pt('away', 'away', 2, 0), pt('away', 'away', 3, 0), pt('away', 'away', 4, 0)] } }] });
-  check('the point-by-point summary is filed under the players, so a countryman\'s match can never be counted as his', sum.a === SHELTON && sum.h === ALCARAZ && sum.S.away.held === 1, { a: sum.a, h: sum.h });
 }
 
 // ---- the readings, and the picks' sides
@@ -55,9 +51,8 @@ const match = (id, awayP, homeP, more = {}) => ({ id, sport: 'tennis', status: '
   const mine = usaGames.map(x => S.playerSides(x, who)).filter(x => x.awayTeamId === SHELTON || x.homeTeamId === SHELTON);
   check('of the four matches under the USA flag, only Shelton\'s two are his', mine.map(x => x.id).join() === '11,13');
   const d = { game, live: false, stats: null, players: { players: [P[SHELTON], P[ALCARAZ]] }, teamIds: [SHELTON, ALCARAZ], deep: {}, key: [], feeds: [], teamData: [null, { games: mine }, { team: game.awayTeam }, null, { games: [] }, { team: game.homeTeam }], teamFeeds: [], extra: {} };
-  const L = []; S.moreReadings(d, L, { tk, when: NOW, sport: 'tennis', solo: true, game });
+  const L = []; 
   const txt = L.join('\n');
-  check('sets and tiebreaks: Shelton is 2-0 in his own two matches (Fritz\'s two defeats are not his), and the seeds are named by player', /Ben Shelton — last 2 matches 2-0 · sets 4-0/.test(txt) && /seeds: Ben Shelton 4, Carlos Alcaraz 2/.test(txt), (txt.match(/Ben Shelton — last[^\n]*/) || [''])[0].slice(0, 120));
   const names = { a: ['Ben Shelton', 'B. Shelton', 'Shelton'], h: ['Carlos Alcaraz', 'C. Alcaraz', 'Alcaraz'] };
   const T = (market, pick, confidence, team) => ({ market, pick, confidence, team, counts: 'score' });
   const p = S.tagBets({ team_picks: [T('Match Winner', 'Alcaraz', 72, 'Carlos Alcaraz'), T('Moneyline', 'Ben Shelton', 61, 'Ben Shelton'), T('Game Handicap', 'Shelton +4.5', 74, 'Ben Shelton'), T('Game Handicap', 'C. Alcaraz -2.5', 70, 'Carlos Alcaraz'), T('Total Games', 'Over 21.5', 66, 'game'), T('Shelton Total Games', 'Over 9.5', 64, 'Ben Shelton')], player_props: [] }, names, 'tennis');

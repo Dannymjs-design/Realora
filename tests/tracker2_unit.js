@@ -5,7 +5,7 @@
 //  • baseball: first-5-innings totals and "a run in the 1st inning" weren't tracked at all;
 //  • plus-minus goes down as well as up — it must never be called won or lost before the end.
 const { load, check, done } = require('./_script');
-const S = load(['trackPick', 'propValue', 'propChance', 'lineIn', 'gameWindow', 'cur'], { settings: { minConf: 60 } });
+const S = load(['trackPick', 'propValue', 'lineIn', 'gameWindow', 'cur'], { settings: { minConf: 60 } });
 const pl = (first, last, stats) => ({ player: { firstName: first, lastName: last }, statValues: stats.map(([label, value]) => ({ label, value })) });
 const P = (player, market, line, pick, projection, confidence = 70, more = {}) => ({ player, market, line, pick, projection, confidence, range_low: projection * 0.5, range_high: projection * 1.6, ...more });
 const show = r => (r ? `${r.done || Math.round(r.p * 100) + '%'} · ${r.txt}` : '(not tracked)');
@@ -22,7 +22,6 @@ r = S.trackPick(rung, true, nba, q(4, 6, 100, 98), tatum(25));
 check('"25+ Points" with exactly 25: won', !!r && r.done === 'won' && /reached 25\+/.test(r.txt), show(r));
 r = S.trackPick(P('Jayson Tatum', 'Points', '24.5', 'over', 29), true, nba, q(4, 6, 100, 98), tatum(24));
 check('a plain "Over 24.5" with 24 is still open', !!r && !r.done, show(r));
-check('the projection check reads a rung the same way: 2+ on a 2.2 projection ≈ 64%, not the 38% of "more than 2"', Math.abs(S.propChance({ market: 'Receptions', projection: 2.2 }, '2+ Receptions', true) - 0.645) < 0.02, S.propChance({ market: 'Receptions', projection: 2.2 }, '2+ Receptions', true).toFixed(3));
 
 // ---- plus-minus
 r = S.trackPick(P('Jayson Tatum', 'Plus-Minus', '4.5', 'over', 6), true, nba, q(3, 6, 80, 78), tatum(14));

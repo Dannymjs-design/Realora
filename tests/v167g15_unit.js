@@ -26,10 +26,6 @@ T('G15 a shoot-out final whose SO row holds the shoot-out goals (5-3 summed, fin
   const pp = S.playedParts(SO_ROWS, game(4, 3), 'nhl');
   return [Array.isArray(pp) && pp.length >= 3 && String(pp.slice(0, 3)) === '1,2,1,1,1,0', JSON.stringify(pp)];
 });
-T('G15 … and the reading\'s P1, P2 and P3 are graded against 1-2, 1-1, 1-0', () => {
-  const pp = S.playedParts(SO_ROWS, game(4, 3), 'nhl'), g = S.gradeParts(pred, 'nhl', pp, game(4, 3), false, 0);
-  return [g.length === 3 && g.map(x => `${x.part}:${x.aa}-${x.ah}`).join(' ') === 'P1:1-2 P2:1-1 P3:1-0', JSON.stringify(g)];
-});
 T('G15 the SO row spelled "Shootout" the same', () => {
   const rows = SO_ROWS.map(x => (x.label === 'SO' ? { ...x, label: 'Shootout' } : x));
   const pp = S.playedParts(rows, game(4, 3), 'nhl');

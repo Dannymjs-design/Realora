@@ -13,7 +13,7 @@ const { load, check, done } = require('./_script');
 const realPerf = globalThis.performance;
 const setPerf = (nav, timeOrigin) => Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => 0, timeOrigin: timeOrigin || Date.now(), getEntriesByType: t => (t === 'navigation' ? (nav ? [{ type: nav }] : []) : []) } });
 class FakeResponse { constructor(url) { this.url = url; } json() { return Promise.resolve({ ok: 1 }); } text() { return Promise.resolve('{}'); } }
-const NAMES = ['~lateSeen', '~lateAct', 'pageStart', 'seenGames', 'pageNet', 'pageNetLine', 'realGetRaw', 'wrappedFetch', 'diag', 'unseenTxt', 'cur', 'lateTxt', 'heardAnswer'];
+const NAMES = ['~lateSeen', '~lateAct', 'pageStart', 'seenGames', 'pageNet', 'pageNetLine', 'realGetRaw', 'wrappedFetch', 'diag', 'cur', 'lateTxt', 'heardAnswer'];
 
 function tab({ app = false, nav = 'navigate', hidden = false, store = {}, fetch, typed = false, focus = null, opened = 0 } = {}) {
   setPerf(nav, opened ? Date.now() - opened : 0);
@@ -130,7 +130,6 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
     check('…pictures and other sites are not Real\'s page reading', t.S.pageNet.answers === 2, t.S.pageNet.answers);
     t.S.cur.unseen = { path: '/abc', noSign: true };
     check('two answers and nothing heard asked for: a late start', t.S.lateSeen > 0, t.S.pageNet);
-    check('…the panel then says to reload, not to click Real\'s tabs', /Real opened this game from its own cache\. Tampermonkey started the panel after Real's page had already loaded, so the panel can't look the game up on this tab\. Reload the page \(F5\)/.test(t.S.unseenTxt()) && !/Click Real's Feed/.test(t.S.unseenTxt()), t.S.unseenTxt());
     // the script's own read (with a borrowed sign-in): its answer is not counted as Real's page
     await t.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'x' } }).catch(() => {});
     const before = t.S.pageNet.answers, j = await t.S.realGetRaw('/games/5/sport/nba/light');

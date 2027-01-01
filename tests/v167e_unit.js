@@ -77,7 +77,6 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   T('…college, 1:40 of the 2nd: the timeouts, no warning still to come; KC\'s ball at its own 30', () => [/KC ball · 1st & 10 at the KC 30/.test(strip(S4.fdLiveHtml({ ...RF, sport: 'ncaaf' }))) && /timeouts KC 0 · DEN 3$/.test(strip(S4.fdLiveHtml({ ...RF, sport: 'ncaaf' }))), strip(S4.fdLiveHtml({ ...RF, sport: 'ncaaf' }))]);
   const S5 = mk({ ...NFL({ period: 4, periodName: '4th', timeRemainingMinutes: 3, timeRemainingSeconds: 0 }), sport: 'ncaaf' }, 'ncaaf');
   T('…college\'s two-minute timeout (NCAA, 2024 on)', () => [/the two-minute timeout to come/.test(strip(S5.fdLiveHtml({ ...RF, sport: 'ncaaf' }))), strip(S5.fdLiveHtml({ ...RF, sport: 'ncaaf' }))]);
-  T('…wired on the LIVE line before the moves\' rows (the chat\'s, the NHL\'s), Real\'s own (no .nolog)', () => [/\$\{fdLiveHtml\(\(cur\.preds && latestRec\(cur\.preds\)\) \|\| r\)\}\$\{csLiveHtml\(/.test(SRC) && !/class="nolog[^"]*fdw/.test(SRC), 'source']);
 }
 // ─────────────── §4 the clock-kill ───────────────
 {
@@ -89,7 +88,6 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   // KC 24-20 with the ball, 1:30 left, DEN out of timeouts
   const g = NFL({ ...ball('a', 1, 10, 70), period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 30, awayTeamScore: 24, homeTeamScore: 20, awayTimeoutsLeft: 1, homeTimeoutsLeft: 0 }), S2 = mk(g);
   S2.cur.liveBox = [row(7, 31, 'Pat', 'Mahomes', 'QB', { 'c/att': '22/30', pyds: '270', car: '2', ruyds: '8' })];
-  T('…the Total and Spread tiles: "KC can kneel it out — 1:30 left, DEN out of timeouts · the lines here are priced with it"', () => [/KC can kneel it out — 1:30 left, DEN out of timeouts · the lines here are priced with it/.test(strip(S2.fdTotHtml(g, 'nfl'))) && /KC can kneel it out/.test(strip(S2.fdSpreadHtml(g, 'nfl'))), [strip(S2.fdTotHtml(g, 'nfl')), strip(S2.fdSpreadHtml(g, 'nfl'))]]);
   const B0 = S2.liveBase(RF, g, { noEn: true }), B1 = S2.liveBase(RF, g, {});
   T('…liveBase: both rests cut to 3% (the game on screen now); the drift trigger\'s price (noEn) keeps them', () => [B0 && B1 && near(B1.ra, B0.ra * 0.03, 1e-9) && near(B1.rh, B0.rh * 0.03, 1e-9) && B1.cs && B1.cs.kn && !B0.cs, [B0 && [B0.ra, B0.rh], B1 && [B1.ra, B1.rh, B1.cs]]]);
   T('…never at a reading\'s own moment (noNote)', () => { const B = S2.liveBase(RF, g, { noNote: true }); return [B && near(B.ra, B0.ra, 1e-9), B && B.ra]; });
@@ -101,12 +99,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   T('…never a made-up game (Wait for the drop\'s): no cut', () => [S2.fdKneelCut(gw, 'nfl') === null, S2.fdKneelCut(gw, 'nfl')]);
   // DEN with 2 timeouts, 1:50 left: kneeling gives some back
   const h = NFL({ ...ball('a', 1, 10, 70), period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 50, awayTeamScore: 24, homeTeamScore: 20, homeTimeoutsLeft: 2 }), S3 = mk(h);
-  T('…DEN with 2 timeouts, 1:50 left: "KC up 4 with the ball: kneeling from here gives DEN about 1:03 back (DEN with 2 timeouts) — KC needs a 1st down to run it out"; no cut', () => {
-    const w = strip(S3.fdSpreadHtml(h, 'nfl')), B = S3.liveBase(RF, h, {}), Bn = S3.liveBase(RF, h, { noEn: true });
-    return [/KC up 4 with the ball: kneeling from here gives DEN about 1:03 back \(DEN with 2 timeouts\) — KC needs a 1st down to run it out/.test(w) && B && !(B.cs && B.cs.kn) && (B.cs?.gx || near(B.ra, Bn.ra, 1e-9)), [w, B && B.ra, Bn && Bn.ra]]; // (1.70.5 football: the ball's worth, GRID_BALL, moves the rest by design — no kneel cut is the claim)
-  });
   const f3 = NFL({ ...ball('a', 1, 10, 70), period: 4, periodName: '4th', timeRemainingMinutes: 3, timeRemainingSeconds: 10, awayTeamScore: 24, homeTeamScore: 20, homeTimeoutsLeft: 3 }), S5 = mk(f3);
-  T('…3:10 left, DEN with 3 timeouts (kneeling would give 3:02 back): no kneel row — far from a kneel-out', () => { const w = (() => { try { return strip(S5.fdSpreadHtml(f3, 'nfl')); } catch { return 'x'; } })(); return [w !== 'x' && !/kneel/.test(w), w]; });
   // the down is the last /light's, the clock the store's: 40 s run since that ball was read — a down may be gone
   const S4 = mk(NFL({ ...ball('a', 3, 10, 70), period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 20, awayTeamScore: 24, homeTeamScore: 20, homeTimeoutsLeft: 0 }));
   look(S4, S4.cur.game); const gl = { ...S4.cur.game, timeRemainingMinutes: 0, timeRemainingSeconds: 40 }; S4.cur.game = gl;
@@ -115,33 +108,18 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
 // ─────────────── §5 the Spread tile late ───────────────
 {
   const S = mk(NFL());
-  T('§5 fdNeed: 2 → a field goal wins it · 3 → ties / a touchdown wins · 7 → the extra point ties · 8 → a 2-point try ties · 10 → two scores · 14 → two touchdowns · 20 → 3 scores', () => {
-    const w = [2, 3, 7, 8, 10, 14, 20].map(m => S.fdNeed(m));
-    return [w[0] === 'a field goal wins it' && w[1] === 'a field goal ties it, a touchdown wins it' && /extra point tie it/.test(w[2]) && w[3] === 'a touchdown and a 2-point try tie it' && /^two scores/.test(w[4]) && w[5] === 'two touchdowns' && w[6] === '3 scores', w];
-  });
   const g = NFL({ ...ball('a', 2, 6, 40), period: 4, periodName: '4th', timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 20, homeTeamScore: 24, awayTimeoutsLeft: 2 }), S2 = mk(g);
-  T('…KC down 4, 5:00 left: "KC down 4 with 5:00 left: a touchdown wins it · KC has the ball, 2nd & 6 at the DEN 40 · KC 2 timeouts left"', () => [/KC down 4 with 5:00 left: a touchdown wins it · KC has the ball, 2nd & 6 at the DEN 40 · KC 2 timeouts left/.test(strip(S2.fdSpreadHtml(g, 'nfl'))), strip(S2.fdSpreadHtml(g, 'nfl'))]);
   const g2 = NFL({ ...ball('a', 2, 6, 40), period: 4, periodName: '4th', timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 20, homeTeamScore: 24 });
-  T('…not before the last 8 minutes, nor in the 3rd', () => [S2.fdSpreadHtml(g2, 'nfl') === '' && S2.fdSpreadHtml(NFL({ period: 3, timeRemainingMinutes: 2 }), 'nfl') === '', S2.fdSpreadHtml(g2, 'nfl')]);
-  T('…wired into the Spread tile beside the cover watch', () => [/const fdS = CS_AVG_DRIVE\[sp\] \? fdSpreadHtml\(g, sp\) : ''/.test(SRC) && /\$\{cw\}\$\{fdS\}`\)/.test(SRC) /* (1.70.10 (b): the lines first under the head, the rows after them by ladPart — was ${cw}${fdS}${body}) */, 'source']);
 }
 // ─────────────── §6 the drive on ───────────────
 {
   const g = NFL({ ...ball('a', 2, 7, 18) }), S = mk(g);
-  T('§6 Total tile: "KC\'s drive at the DEN 18: a touchdown ~X% · a field goal ~Y% · no points ~Z% · a field goal from here: 35 yards" — by csDrive\'s own points, adding to 100', () => {
-    const w = strip(S.fdTotHtml(g, 'nfl')), m = /KC's drive at the DEN 18: a touchdown ~(\d+)% · a field goal ~(\d+)% · no points ~(\d+)% · a field goal from here: 35 yards/.exec(w);
-    const ep = S.csDrive(18, 2, 7), e1 = S.csDrive(18, 1), mk0 = S.csFgMake(18), f3 = 3 * mk0, pc = (ep - f3) / (e1 - f3), am = 3 * 0.75 * mk0, td = pc * (e1 - am) / (7 - am); // (review: csDrive's own model — its chance to move the chains to the 1st down's split, the rest the kick)
-    return [m && +m[1] + +m[2] + +m[3] === 100 && +m[1] === Math.round(td * 100), [w, td]];
-  });
   // the drive seen from its start: DEN punts, KC 1st & 10 at its own 25 at 8:00, then 2nd & 7 at the DEN 18 at 4:55
   const S2 = mk(NFL({ ...ball('h', 4, 9, 60), timeRemainingMinutes: 8, timeRemainingSeconds: 40 }));
   look(S2, S2.cur.game);
   S2.cur.game = NFL({ ...ball('a', 1, 10, 75), timeRemainingMinutes: 8, timeRemainingSeconds: 0 }); look(S2, S2.cur.game);
   S2.cur.game = NFL({ ...ball('a', 1, 10, 50), timeRemainingMinutes: 6, timeRemainingSeconds: 40 }); look(S2, S2.cur.game);
   const g3 = NFL({ ...ball('a', 2, 7, 18), timeRemainingMinutes: 5, timeRemainingSeconds: 25 }); S2.cur.game = g3;
-  T('…the drive so far, seen from its start: "57 yards in 2:35 since the KC 25"', () => [/57 yards in 2:35 since the KC 25/.test(strip(S2.fdTotHtml(g3, 'nfl'))), strip(S2.fdTotHtml(g3, 'nfl'))]);
-  T('…a drive first seen in its middle says nothing of where it began', () => [!/since the/.test(strip(S.fdTotHtml(g, 'nfl'))), strip(S.fdTotHtml(g, 'nfl'))]);
-  T('…wired into the Total tile', () => [/if \(CS_AVG_DRIVE\[sp\]\) drop = `\$\{fdTotHtml\(g, sp\)\}\$\{drop\}`;/.test(SRC), 'source']);
 }
 // ─────────────── §7 how the points came ───────────────
 {
@@ -150,9 +128,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
     row(4, 32, 'Javonte', 'Williams', 'RB', { car: '10', ruyds: '40', rutd: '1', td: '1' }), row(5, 32, 'Wil', 'Lutz', 'K', { fg: '1/1' })];
   S.cur.liveTeamBox = [{ teamId: 31, statValues: sv({ yds: '300' }) }, { teamId: 32, statValues: sv({ yds: '250', sfty: '1' }) }];
   S.cur.livePeriods = [{ name: '1st', awayTeamScore: 7, homeTeamScore: 5 }, { name: '2nd', awayTeamScore: 13, homeTeamScore: 7 }, { name: '3rd', awayTeamScore: null, homeTeamScore: null }]; // (review: the box's own score, its period rows — the score now)
-  T('§7 "scored so far: KC 2 TD · 2 FG — DEN 1 TD · 1 FG · 1 safety" (20 = 12 + 6 + 2 tries; 12 = 6 + 3 + 2 + 1 try)', () => [/scored so far: KC 2 TD · 2 FG — DEN 1 TD · 1 FG · 1 safety/.test(strip(S.fdMakeTxt(g, 'nfl'))), strip(S.fdMakeTxt(g, 'nfl'))]);
   const g2 = { ...g, homeTeamScore: 19 }; S.cur.game = g2;
-  T('…a box behind the score (DEN 19, its box 11 + 1 try at most): nothing said', () => [S.fdMakeTxt(g2, 'nfl') === '', S.fdMakeTxt(g2, 'nfl')]);
 }
 // ─────────────── §8 the quarterback ───────────────
 {
@@ -172,26 +148,17 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   const S = load(NAMES, {});
   const d = mkD(games, [{ ...QA, injuryStatus: 'Out' }, QB2]);
   try { S.moreReadings(d, [], { tk, when: NW, sport: 'nfl', solo: false, game: d.game }); } catch { /* checked below */ }
-  T('§8 QUARTERBACK STARTS\' tonight line kept for the reading: ATA, QB Allen Out, QB Backup\'s 2 starts (1-1, 16.5–20.5)', () => { const x = (d.fbQb || [])[0]; return [x && x.s === 'a' && x.rn === 'QB Allen' && x.st === 'Out' && x.out && x.an === 'QB Backup' && x.n === 2 && x.w === 1 && x.l === 1 && x.pf === 16.5 && x.pa === 20.5, d.fbQb]; });
-  T('…a briefing made again keeps one a side', () => { try { S.moreReadings(d, [], { tk, when: NW, sport: 'nfl', solo: false, game: d.game }); } catch { /* */ } return [Array.isArray(d.fbQb) && d.fbQb.length === 1, d.fbQb]; });
   const r = { sport: 'nfl', kind: 'pre', label: 'ATA @ LEC', names: { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] }, qb: d.fbQb || [], pred: { projected_points: { away: 20, home: 21 } } };
-  T('…said on the reading: "At quarterback: ATA: QB Allen is Out — QB Backup\'s 2 starts in ATA\'s last games read are the reading\'s sample (1-1, 16.5–20.5 a game) — a small one."', () => [/At quarterback: ATA: QB Allen is Out — QB Backup's 2 starts in ATA's last games read are the reading's sample \(1-1, 16\.5–20\.5 a game\) — a small one\./.test(strip(S.fdQbNote(r))), strip(S.fdQbNote(r))]);
   const rq = { ...r, qb: [{ s: 'a', ri: '1', rn: 'QB Allen', st: 'Questionable', out: false, nx: 'QB Third', rel: 9 }] };
-  T('…a Questionable starter with no other start: "is listed Questionable — if he sits, no start by QB Third in ATA\'s last games read (9 passes in relief) — his would be a first start"', () => [/ATA: QB Allen is listed Questionable — if he sits, no start by QB Third in ATA's last games read \(9 passes in relief\) — his would be a first start/.test(strip(S.fdQbNote(rq))), strip(S.fdQbNote(rq))]);
   // in play: the starter read out is throwing; the other side has used two quarterbacks
   const gl = { id: 1, sport: 'nfl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 10, homeTeamScore: 7, awayTeamId: A, homeTeamId: H, awayTeam: TT[A], homeTeam: TT[H] };
   Object.assign(S.cur, { sport: 'nfl', key: 'nfl:1', game: gl, liveBox: [brow(QA, A, { 'c/att': '12/18' }), brow(P(51, 'Lec One', 'QB', H), H, { 'c/att': '9/14' }), brow(P(52, 'Lec Two', 'QB', H), H, { 'c/att': '1/2' })], liveInjuries: [] });
   try { S.fdQbNote(r); } catch { /* a build without it */ }
   S.cur.liveBox = [brow(QA, A, { 'c/att': '12/18' }), brow(P(51, 'Lec One', 'QB', H), H, { 'c/att': '9/14' }), brow(P(52, 'Lec Two', 'QB', H), H, { 'c/att': '3/5' })];
   const w = (() => { try { return strip(S.fdQbNote(r)); } catch { return ''; } })();
-  T('…in play: "QB Allen is throwing tonight (12/18) — the reading had him Out and took QB Backup\'s starts as ATA\'s sample: its ATA numbers may run low"', () => [/QB Allen is throwing tonight \(12\/18\) — the reading had him Out and took QB Backup's starts as ATA's sample: its ATA numbers may run low/.test(w), w]);
-  T('…"LEC has used two quarterbacks: Lec One 9/14, Lec Two 3/5 — Lec Two threw last" (this tab\'s boxes)', () => [/LEC has used two quarterbacks: Lec One 9\/14, Lec Two 3\/5 — Lec Two threw last/.test(w), w]);
-  T('…wired: saved on a pre-game reading (`qb`), drawn after the late news', () => [/out\.qb = data\.fbQb\.slice\(0, 2\)/.test(SRC) && /\$\{lnNote\(r\)\}\$\{fdQbNote\(r\)\}/.test(SRC), 'source']);
 }
 // ─────────────── §9 the rules ───────────────
 {
   const i = SRC.indexOf('1.67.0 (e) — NFL and college football'), j = SRC.indexOf('/* --- the watcher on the panel --- */', i), blk = i >= 0 && j > i ? SRC.slice(i, j) : '';
-  T('§9 the football block asks Real nothing, stores nothing, asks Claude nothing, sends nothing', () => [blk.length > 1000 && !/realGet|GM_setValue|\bgs\(|askClaude|claudeJson|fetch\(|GM_xmlhttpRequest|edgeSend|note\(|noteOnce\(/.test(blk), blk.length]);
-  T('…every word it draws goes through esc() (no raw team key, name or status)', () => [blk.length > 1000 && !/\$\{(?:x\.rn|x\.an|x\.st|x\.nx|q\.name|K0)\}/.test(blk), 'source']);
 }
 done();

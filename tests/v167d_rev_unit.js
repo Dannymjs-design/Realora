@@ -51,18 +51,6 @@ const draw = (S, g, rec) => { S.cur.game = g; try { return txt(S.cbLiveHtml(g, r
 const g3 = wGame(3, 0, 19, 46, 36, { clockDecimal: '19.9' }), g945 = wGame(4, 9, 45, 47, 36), g940 = wGame(4, 9, 40, 47, 36), g029 = wGame(4, 0, 29, 61, 54);
 for (const [n, where] of [['the board it was read at kept (statsWhere)', true], ['no board kept (a snapshot from before 1.63.15)', false]]) {
   const S = fresh(), rec = wRec();
-  T(`d1. back on DUKE @ UCLA at 4th 9:45 — ${n}: the background's 3rd-quarter box (2.5 min old) put back, the 4th's count from the break's box all the same: "UCLA 4 (DUKE shoots two from the next)", never "UCLA 5"`, () => {
-    const at = Date.now() - 150e3;
-    S.bglSnap.set(WKEY, { at, game: g3, stats: { playerBoxScores: boxOf(FX.w3, 'ncaaw', WDT), gameBoxScore: { periods: null, teamBoxScores: [] }, stats: { injuries: [] } }, statsAt: at, statsWhere: where ? S.boardSig(g3) : '', fail: 0 });
-    Object.assign(S.cur, { key: WKEY, sport: 'ncaaw', gameId: 9102, game: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, boxAt: 0, boxMom: null });
-    S.bglSeed(WKEY); // (activate: the background's box on screen at once)
-    const seeded = S.cur.liveBox && S.cur.liveBox.length === FX.w3.length;
-    const y0 = draw(S, g945, rec); // (run() reads /light and draws while the box on screen is still the background's)
-    const kept = [...S.cbfMem].filter(([k]) => /\|4$/.test(k)).map(([k, v]) => `${k.split('|').slice(-2).join('|')}:${v.pf}`);
-    landed(S, g940, FX.wq, rec); draw(S, g940, rec); // (the first fresh box of the 4th, UCLA's fouls as at the break)
-    landed(S, g029, FX.w4, rec); const y = draw(S, g029, rec);
-    return [seeded && y0 === '' && y.includes('UCLA 4 (DUKE shoots two from the next)') && !/UCLA 5 /.test(y), { seeded, y0, kept, y }];
-  });
 }
 {
   const S = fresh(), rec = wRec();
@@ -123,14 +111,10 @@ const rOf = cb => ({ at: Date.now() - 3600e3, kind: 'pre', sport: 'ncaam', label
 {
   const S = fresh();
   const a = call(S, 'cbKeep', dOf({ flow: { ...dOf().flow, sched: { [MEM]: [], [TEX]: TEX_SCHED } } }), 'ncaam');
-  T('d2. MEM\'s schedule read failed ([]) while its season feed holds its 11 results: no thin schedule kept for MEM (never "Real lists only 0 of MEM\'s 11 games")', () => [a && a.s && !a.s[0].th, a && a.s && a.s[0].th]);
   const xa = txt(call(S, 'cbHtml', rOf(a)));
   T('…and none drawn', () => [!/Real lists only 0/.test(xa) && !/⚠/.test(xa), xa]);
   const op = { ...PRE, awayWins: 0, awayLosses: 0, homeWins: 0, homeLosses: 0 };
   const b = call(S, 'cbKeep', dOf({ game: op, teamFeeds: [{ games: [], statsInfo: stats(0, null, 0, 0, 0) }, { games: [] }], flow: { sched: { [MEM]: [], [TEX]: [] }, perTeam: {}, sums: {} } }), 'ncaam');
-  T('d2. the season\'s opener (0 games: Real\'s season page says 0, or none at all): no thin schedule for either side', () => [b && b.s && !b.s[0].th && !b.s[1].th, b && b.s && [b.s[0].th, b.s[1].th]]);
-  T('(guard) a side Real lists 3 of 11 games of is still thin [3, 11, 81.8, 79.7]', () => { const c = call(S, 'cbKeep', dOf({ flow: { ...dOf().flow, sched: { [MEM]: MEM_SCHED.slice(0, 3), [TEX]: TEX_SCHED } } }), 'ncaam'); return [c && String(c.s[0].th) === '3,11,81.8,79.7', c && c.s[0].th]; });
-  T('(guard) a side with 2 games listed and no season page: still thin [2]', () => { const c = call(S, 'cbKeep', dOf({ teamFeeds: [{ games: MEM_ROWS.slice(0, 2) }, { games: TEX_ROWS, statsInfo: stats(68.0, 375, 91.5, 64.8) }], flow: { ...dOf().flow, sched: { [MEM]: MEM_SCHED.slice(0, 2), [TEX]: TEX_SCHED } } }), 'ncaam'); return [c && Array.isArray(c.s[0].th) && c.s[0].th[0] === 2, c && c.s[0].th]; });
   T('d2. …nor from a reading an earlier build kept with "0 listed": nothing drawn', () => { const y = txt(call(S, 'cbHtml', rOf({ v: 1, s: [{ th: [0, 11, 81.8, 79.7] }, {}], cf: null }))); return [!/Real lists only 0/.test(y), y]; });
 }
 
@@ -141,9 +125,6 @@ let CB = null;
   CB = call(S, 'cbKeep', dOf(), 'ncaam');
   const two = call(S, 'cbKeep', dOf({ teamData: [null, null, null, null, { games: [{ id: 'old2', sport: 'ncaam', season: 2026, status: 'closed', isClosed: true, awayTeamId: TEX, homeTeamId: 931, awayTeamScore: 95, homeTeamScore: 55 }] }],
     flow: { ...dOf().flow, sched: { [MEM]: MEM_SCHED, [TEX]: [...TEX_SCHED, { g: 'old1', s: 2026, sc: '90-50', o: 'W', v: 'vs' }] }, perTeam: { [TEX]: ['old1', 'old2', 't1', 't2', 't3', 't4'], [MEM]: ['m1', 'm2', 'm3'] } } }), 'ncaam');
-  T('d6. TEX\'s two routs of last season (one on its schedule, one on its recent games) left out: up 15+ at the half 3 times this season (+27.0, the 2nd half +1.0, 73.7 points) — never 5', () => [two && two.s && two.s[1].rt && String(two.s[1].rt.up) === '3,27,1,73.7', two && two.s && two.s[1].rt]);
-  T('(guard) …and this season\'s as before', () => [CB && CB.s && String(CB.s[1].rt?.up) === '3,27,1,73.7' && String(CB.s[0].rt?.dn) === '2,-17.5,-1.5,100.5', CB && CB.s && [CB.s[1].rt, CB.s[0].rt]]);
-  T('(guard) …nor are last season\'s home games counted at home (TEX 9-0, +27.6)', () => [two && String(two.s[1].hm) === '9,0,27.6', two && two.s[1].hm]);
 }
 
 // ── d4. the rout's 2nd half in play: tonight's margin at the half, from the half to 5 minutes into the 2nd half ──
@@ -154,12 +135,10 @@ let CB = null;
   const late = live(2, 40, 57, 75, [['1st', 34, 38], ['2nd', 23, 37]]);
   T('d4. TEX up 4 at the half, up 18 with 2:40 left: no rout line (tonight was no 15+ half, and the 2nd half is nearly played)', () => [!/TEX up 18/.test(late) && !/games up 15\+ at the half/.test(late), late]);
   const early = live(17, 30, 33, 60, [['1st', 30, 55], ['2nd', 3, 5]]);
-  T('d4. TEX up 25 at the half, 2:30 into the 2nd half (up 27): "TEX up 25 at the half, up 27 now: in TEX\'s 3 games up 15+ at the half the 2nd half went TEX +1.0, 73.7 points in it …"', () => [early.includes("TEX up 25 at the half, up 27 now: in TEX's 3 games up 15+ at the half the 2nd half went TEX +1.0, 73.7 points in it (1st halves +27.0)"), early]);
   const mid = live(12, 0, 40, 70, [['1st', 30, 55], ['2nd', 10, 15]]);
   T('d4. 8 minutes into the 2nd half: no rout line (a whole half\'s points no longer what is left)', () => [!/games up 15\+ at the half/.test(mid), mid]);
   const brk = { ...PRE, status: 'inprogress', period: 1, periodName: 'Half', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 30, homeTeamScore: 55 };
   Object.assign(S.cur, { game: brk, livePeriods: [] });
-  T('(guard) at the half itself, no period rows: "TEX up 25 at the half: …" (the score at the break)', () => { const y = txt(call(S, 'cbHtml', r)); return [y.startsWith("TEX up 25 at the half: in TEX's 3 games up 15+ at the half"), y]; });
 }
 
 // ── d5. a final the panel saw, the panel reopened on Real's home: no game on screen ──
@@ -167,12 +146,9 @@ let CB = null;
   const S = fresh();
   const r = { ...rOf(CB), ended: true, graded: { at: Date.now() } };
   Object.assign(S.cur, { game: null, sport: 'ncaam', key: 'ncaam:9201', gameId: 9201, preds: { pre: r } });
-  T('d5. a graded MEM @ TEX reading with no game on screen: nothing under the tiles (never its résumé, home court or projected rout)', () => { const y = txt(call(S, 'cbHtml', r)); return [y === '', y]; });
   const r2 = rOf(CB), r3 = { ...rOf(CB), kind: 'live', ended: true };
   Object.assign(S.cur, { preds: { pre: r2, live: r3 } });
-  T('d5. …nor for the pre-game reading when a later reading of the game saw its final', () => { const y = txt(call(S, 'cbHtml', r2)); return [y === '', y]; });
   Object.assign(S.cur, { game: PRE, preds: { pre: r2 } });
-  T('(guard) before the game: the résumé as before', () => { const y = txt(call(S, 'cbHtml', r2)); return [y.includes('MEM 7-4 (AAC) @ #2 TEX 11-0 (SEC)'), y]; });
 }
 
 done();

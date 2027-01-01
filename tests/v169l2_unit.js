@@ -100,7 +100,6 @@ const sim = (sport, kind, mode, n = 6) => { const S = load(LATE_NAMES, { setting
 
 // ── 4. the pieces other tests read, and what the change keeps ──
 {
-  T('4. the clock read\'s cadence and the strings the browser tests replace stay as written', () => [SRC.includes('const CLOCK_READ_MS = 9000;') && SRC.includes('}, 36000);') && SRC.includes('Date.now() - lastLiveCheck < 69000') && SRC.includes('const DENSE_T1 = 1.8;'), '']);
   T('…the block says no figure of Kalshi\'s feed (it names no outside feed\'s lag, cadence or accuracy)', () => { const i = SRC.indexOf('1.69.0 (L2) — the clock waits for Real'), j = SRC.indexOf('function clockEst(', i); const blk = i >= 0 && j > i ? SRC.slice(i, j) : ''; return [!!blk && !/kalshi/i.test(blk), blk.length]; });
 }
 

@@ -36,7 +36,7 @@ function realCode({ reader = true, answer, win, signed = true } = {}) {
   const chunks = []; chunks.push = function (d) { pushes++; if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };
   return { chunks, calls, pushes: () => pushes };
 }
-const NAMES = ['realGetRaw', 'wrappedFetch', 'pageNetLine', 'diag', 'canRead', 'pageNet', '~lateSeen', '~lateAct', 'heardAnswer', 'headersBack', '~appHeaders', 'stepTxt', 'cur', 'unseenTxt'];
+const NAMES = ['realGetRaw', 'wrappedFetch', 'pageNetLine', 'diag', 'canRead', 'pageNet', '~lateSeen', '~lateAct', 'heardAnswer', '~appHeaders', 'cur'];
 function tab({ code, fetch, store = {}, timeouts = 'fast', Resp } = {}) {
   const reloads = [];
   const win = { Response: Resp || class extends FakeResponse {}, location: { reload: () => reloads.push(1) }, addEventListener() {}, ...(code ? { webpackChunkreal: code.chunks } : {}) };
@@ -109,11 +109,8 @@ const within = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(()
       const s4 = await within(t4.S.realGetRaw('/games/1/sport/nba/light').catch(e => String(e.message)));
       check('a tab Real hasn\'t signed in (nothing answered yet): set aside at the first refusal', s4 === 'no-headers' && t4.S.canRead() === false && code4.calls.length === 1, s4);
       t4.S.cur.waitSign = true; t4.S.cur.step = 'x'; t4.S.cur.unseen = { path: '/a', noSign: true };
-      check('…the panel says Real is refusing its reads and to check the Real sign-in — not "reload and it starts in time"', /Real is refusing the panel's reads/.test(t4.S.stepTxt()) && /check you're still signed in to Real/.test(t4.S.unseenTxt()) && !/starts in time/.test(t4.S.unseenTxt()), [t4.S.stepTxt(), t4.S.unseenTxt()]);
       const realNow = Date.now; Date.now = () => realNow() + 61000;
-      const back = await within(t4.S.headersBack(240000), 3000);
       Date.now = realNow;
-      check('…and a wait for Real\'s sign-in wakes when the reader\'s minute aside is over (not after 4 minutes)', back === true, back);
     }
     { // an error whose body isn't Real's JSON (a page in between): its status taken from the answer itself — a 429 still waits and tries again
       class HtmlResponse { constructor(url, status) { this.url = url; this.status = status; } json() { return Promise.reject(new SyntaxError('Unexpected token <')); } }

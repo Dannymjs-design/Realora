@@ -9,7 +9,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn, execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const script = fs.readFileSync(path.join(ROOT, 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
+const script = fs.readFileSync(path.join(ROOT, 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
   .replace('setInterval(() => { raTick(); }, 18000);', 'setInterval(() => { raTick(); }, 1500);');
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 9: { id: 9, key: 'BOS', name: 'Celtics' } };
 const START = Math.round((Date.now() + 3 * 3600e3) / 60000) * 60000;

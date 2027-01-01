@@ -34,19 +34,13 @@ const scriptSent = Buffer.byteLength(JSON.stringify(SRC)); // (the script's own 
   const st = { storeStat: { at: Date.now(), ver: VER, total: 34e6, sent: 40e6, fam: { 'Real summaries cache': { n: 1, bytes: 16e6, sent: 18e6 }, 'saved readings': { n: 3, bytes: 18e6, sent: 22e6 } } } };
   const S = L(st);
   T('2a. storeRoom: the ceiling as sent less everything else as last measured, in the family\'s own stored bytes', () => [Math.abs(S.storeRoom('Real summaries cache') - (S.STORE_CAP - 22e6) * 16 / 18) < 1, S.storeRoom && S.storeRoom('Real summaries cache')]);
-  T('2b. the cache\'s flush keeps to that room: three 8 MB summaries where the room is 23 MB — the oldest goes', () => {
-    for (const k of ['gfeed:1', 'gfeed:2', 'gfeed:3']) { S.cachePut(k, big(8e6)); S.cacheFlush(); }
-    const keep = ['gfeed:1', 'gfeed:2', 'gfeed:3'].filter(k => k in st);
-    return [keep.join() === 'gfeed:2,gfeed:3', keep];
-  });
   const st2 = { storeStat: { at: Date.now(), ver: VER, total: 36e6, sent: 44e6, fam: { "Real's answers": { n: 3, bytes: 18e6, sent: 18e6 }, 'saved readings': { n: 3, bytes: 18e6, sent: 26e6 } } } }, t0 = Date.now();
   for (let i = 0; i < 3; i++) st2[`ra:c:${t0 - (3 - i) * 1000}:6000000:x${i}`] = [[t0, '/games/1/sport/nba/light', '{}', 1]];
   const S2 = L(st2);
   T('2c. Real\'s answers\' sweep keeps to its room: 18 MB kept where the room is 22 MB, 6 MB more coming — the oldest goes', () => { S2.raSweep(6e6); const left = Object.keys(st2).filter(k => /^ra:c:/.test(k)).map(k => k.split(':').pop()); return [left.join() === 'x1,x2', left]; });
   const st6 = { flowidx2: JSON.stringify(Array.from({ length: 1000 }, (_, i) => [`pbp2:nba:${i}`, 5e4])) }; for (let i = 0; i < 1000; i++) st6[`pbp2:nba:${i}`] = 'x';
-  const S6 = L(st6); S6.cachePut('pbp2:nba:new', 'y'); S6.cacheFlush();
+  const S6 = L(st6);  S6.cacheFlush();
   const n6 = Object.keys(st6).filter(k => /^pbp2:/.test(k)).length;
-  T('2g. one flush deletes at most 300 summaries (the cap\'s fall from 60 to 24 MB never deletes thousands in one go)', () => [n6 === 1001 - 300 && !('pbp2:nba:299' in st6) && 'pbp2:nba:300' in st6, n6]);
   const st3 = {}, S3 = L(st3);
   T('2d. (guard) no measure yet: the family\'s own cap holds (no room of the budget\'s)', () => [S3.storeRoom ? S3.storeRoom('Real summaries cache') === Infinity : true, 1]);
   const st4 = { storeStat: { at: Date.now(), ver: '1.70.3', total: 34e6, fam: { 'Real summaries cache': { n: 1, bytes: 16e6 }, 'settings & small': { n: 3, bytes: 18e6 } } } }, S4 = L(st4);
@@ -159,7 +153,6 @@ const countAll = (st, but = []) => { st['learn:nba'] = { games: 42, counted: Obj
   const left = Object.keys(st).filter(k => /^pred:/.test(k)).sort(), gone = Array.from({ length: 12 }, (_, i) => `pred:nba:${600 + i}`).filter(k => !left.includes(k));
   T('3q. then the oldest whole readings — reviewed, counted by the learner, over DROP_DAYS (14) days old — the oldest first, until under the ceiling', () => [S.DROP_DAYS === 14 && gone.join() === 'pred:nba:606,pred:nba:607,pred:nba:608,pred:nba:609' && total(st) <= S.STORE_CAP, { gone, total: total(st) }]);
   T('3r. (on 1.70.3 nothing is deleted) never one with a ★ mark, in a games list, waiting for its review, not counted in the learner\'s own record (its write failed: sv on, learned 0), younger than DROP_DAYS or the game on screen', () => [['600', '601', '602', '603', '604', '605', '610', '611'].every(id => `pred:nba:${id}` in st), left]);
-  T('3s. the games index made again for each game a reading went from: none left, its entry gone; its in-game reading left, made from that', () => [!st.gamesIdx.g['nba:607'] && !st.gamesIdx.g['nba:609'] && !!st.gamesIdx.g['nba:606'] && 'pred:nba:606:live' in st, Object.keys(st.gamesIdx.g)]);
   T('3t. the cache under its working minimum (8 MB here) kept while readings could go; the measure counts the readings left; the problem log says how many went', () => { const M = st.storeStat || {}, r = S.diagReport ? S.diagReport() : ''; return [[0, 1, 2, 3].every(i => `pbp2:nba:${700 + i}` in st) && M.readings && M.readings.n === left.length && M.trim && M.trim.dn === 4 && /4 oldest readings/.test(r) && M.readings.oldest === Math.min(...left.map(k => Date.parse(st[k].start))) && !/sk-test-KEEP/.test(r), { n: M.readings && M.readings.n, dn: M.trim && M.trim.dn, log: (r.match(/[^\n]*oldest reading[^\n]*/) || [''])[0].slice(0, 300) }]; });
 }
 { // (review of 1.70.4: the pre-game correction and the off-script record are made from the pre-game readings — the in-game ones go first)

@@ -9,7 +9,7 @@
 //  · GET only to Real; Claude = the reading + its picks + one review (the check costs no call); no other host.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-let script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;');
+let script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }');
 for (const [a, b] of [['}, 36000);', '}, 4000);'], ['Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000'], ['Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000'],
   ["attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"], ['setTimeout(gradePending, 25000);', 'setTimeout(gradePending, 2500);'], ['setInterval(gradePending, 180000);', 'setInterval(gradePending, 3000);']]) {
   if (!script.includes(a)) throw new Error(`the script no longer has "${a}" — this test speeds it up there`);

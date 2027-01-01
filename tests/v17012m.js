@@ -10,7 +10,7 @@ const fs = require('fs'), http = require('http'), crypto = require('crypto');
 const puppeteer = require('puppeteer');
 let WORLD = 'w3';
 const RAW = fs.readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-const script = RAW.replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+const script = RAW.replace('saver: true }', 'saver: false, onStats: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ID = 77, A = 1, H = 2, T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
 const t0 = Date.now();

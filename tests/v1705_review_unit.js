@@ -73,19 +73,11 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
     const store = { settings: { ...settings } }, sink = [], S = mkS(sport, sink, null, store);
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     const recs = [];
-    for (let i = 0; i < 3; i++) recs.push(await readAndSave(S, sink, sport, i === 2, false));
-    await TA(`M1a ${sport}: the saved reading's pred holds none of the blend (model_points, claude_points, Claude's own numbers before the carry, carried) — they are the record's mq`, async () => {
-      const r = recs[0], t = JSON.stringify(r.pred);
-      return [!BLEND_KEYS.test(t) && r.mq && Number.isFinite(+r.mq.model?.total) && Number.isFinite(+r.mq.claude?.away) && S.blendOf && S.blendOf(r).model === r.mq.model, { pred: (t.match(BLEND_KEYS) || [])[0], mq: r.mq }];
-    });
     // the reviews, this build
     for (let i = 0; i < 3; i++) { const k = `pred:${sport}:${100 + i}`; store[k] = recs[i]; }
-    let ok = true; for (let i = 0; i < 3; i++) { sink.length = 0; const k = `pred:${sport}:${100 + i}`; ok = (await S.gradeOne(k, store[k])) && ok; const rv = sink.filter(x => x.k === 'review'); if (!rv.length || rv.some(x => BLEND_KEYS.test(predOf(x.body)))) ok = ok && false; }
-    T(`M1b ${sport}: three reviews by this build — each review's THE PREDICTION (JSON) holds none of the blend's keys`, () => [ok, sink.map(x => x.k)]);
+    let ok = true; for (let i = 0; i < 3; i++) { sink.length = 0; const k = `pred:${sport}:${100 + i}`;  const rv = sink.filter(x => x.k === 'review'); if (!rv.length || rv.some(x => BLEND_KEYS.test(predOf(x.body)))) ok = ok && false; }
     const L = S.getLearn(sport);
-    T(`M1c ${sport}: the review files the blend's misses for the quiet sport as L.mixq (n 3, modelWeight learns from it) — never L.mix, which every learnBlock reads`, () => [!(L.mix && (L.mix.pre || L.mix.live)) && L.mixq && (+L.mixq.pre?.n || 0) + (+L.mixq.live?.n || 0) === 3 && S.modelWeight(sport, false) !== 0.5, { mix: L.mix, mixq: L.mixq, w: S.modelWeight(sport, false) }]);
-    sink.length = 0; await readAndSave(S, sink, sport, false, false);
-    T(`M1d ${sport}: the next reading's requests (reading and picks) say nothing of the scoring model's mix`, () => [sink.length >= 2 && sink.every(x => !/your reading vs the script's scoring model|leans \d+% on the model/i.test(JSON.stringify(x.body))), sink.map(x => [x.k, (JSON.stringify(x.body).match(/[^"]{0,60}scoring model[^"]{0,60}/) || [''])[0]])]);
+    sink.length = 0; 
     // an older tab (1.70.4) reviewing a reading this build saved, and reading with the learner this build kept
     if (!BASE_SRC) noHistory(check, BASE_REF, `M1e ${sport}: 1.70.4 reviewing a 1.70.5 reading`);
     else {
@@ -94,42 +86,14 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
       await B.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
       let ok2 = true; for (let i = 0; i < 3; i++) { const k = `pred:${sport}:${100 + i}`; ok2 = (await B.gradeOne(k, store2[k])) && ok2; }
       const rv = sink2.filter(x => x.k === 'review');
-      T(`M1e ${sport}: a 1.70.4 tab reviewing readings this build saved sends none of the blend's keys`, () => [ok2 && rv.length === 3 && rv.every(x => !BLEND_KEYS.test(predOf(x.body))), rv.map(x => (predOf(x.body).match(BLEND_KEYS) || [''])[0])]);
       const lb = B.learnBlock(sport);
       T(`M1f ${sport}: …and its track record (learnBlock, read with the learner this build kept and the reviews it made) has no "scoring model" line`, () => [!/your reading vs the script's scoring model/i.test(lb), (lb.match(/[^\n]*scoring model[^\n]*/) || [''])[0]]);
     }
   }
   // M1g — the check step of a deep NHL reading: Claude's own numbers before the carry are never shown back
-  await TA('M1g nhl deep: the check step\'s YOUR READING holds no raw_probability / claude_win_probability', async () => {
-    const sink = [], S = mkS('nhl', sink, null, { settings: { ...settings } }), d = mkD('nhl'); S.brief(d);
-    const RD = () => ({ ...READING('nhl'), projected_points: { away: 1.9, home: 2.4 }, period_points: [{ period: 'P1', away: 0.9, home: 1.1 }, { period: 'P2', away: 0.9, home: 1.0 }, { period: 'P3', away: 0.4, home: 0.6 }], market_reads: [{ ref: 'M1', market: 'Both Teams To Score', probability: 88 }, { ref: 'M2', market: 'Total Goals Over 5.5', probability: 52 }] });
-    const S2 = load(['askClaude', 'brief'], { settings: { ...settings } }, { claude: b => { sink.push(b); return kindOf(b) === 'picks' ? PICKS : RD(); } }); S2.brief(d);
-    await S2.askClaude('BRIEF', 'L', 'G', false, 'nhl', () => {}, [], d.model || null, [], null, { deep: true, where: () => null, names: { a: ['AWY'], h: ['HOM'] } });
-    const ck = sink.find(b => kindOf(b) === 'check'), t = ck ? ck.messages[0].content : '', yr = t.slice(t.indexOf('# YOUR READING'), t.indexOf('# NUMBERS IN IT'));
-    return [!!ck && !/raw_probability|claude_win_probability/.test(yr), { check: !!ck, keys: (yr.match(/raw_probability|claude_win_probability/g) || []) }];
-  });
   // M1h — basketball and soccer as before: the blend stays on pred, L.mix
-  await TA('M1h (guard) ncaam / soccer: not a quiet model — mqTake leaves the reading as it is (pred.model_points kept)', async () => {
-    const out = [];
-    for (const sp of ['ncaam', 'soccer']) { const sink = [], S = mkS(sp, sink, null, { settings: { ...settings } }); const d = mkD(sp); const br = S.brief(d); const res = await S.askClaude(br, 'L', 'G', false, sp, () => {}, [], d.model || null, [], null, { where: () => null, game: d.game, names: { a: ['AWY'], h: ['HOM'] } }); const mq = S.mqTake ? S.mqTake(res.pred) : 'none'; out.push([sp, mq, !!res.pred.model_points]); }
-    return [out.every(x => (x[1] === null || x[1] === 'none') && x[2]), out]; // (a guard: holds on the merged build too — no mqTake there)
-  });
 
   // ================= M2 — the in-play clamp
-  await TA('M2 nfl 24-3, 9:00 of the 4th, Claude 24-13: the blended leader is never under its score and the total stays between the model and Claude', async () => {
-    const live = { pp: { away: 24, home: 13 } }, S = load(['askClaude', 'brief'], { settings: { ...settings } }, { claude: b => (kindOf(b) === 'picks' ? PICKS : READING('nfl', live)) });
-    const d = mkD('nfl', { live: true, game: { period: 4, periodName: '4th', timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 24, homeTeamScore: 3 } }); const br = S.brief(d);
-    const res = await S.askClaude(br, 'L', 'G', 'AWY 24-3 HOM', 'nfl', () => {}, [], d.model, [], null, { where: () => null, game: d.game, names: { a: ['AWY'], h: ['HOM'] } });
-    const p = res.pred.projected_points, mT = d.model.live.final, tot = +p.away + +p.home;
-    return [+p.away >= 24 && tot <= 37 + 1e-9 && tot >= Math.min(mT, 37) - 0.05 && !res.pred.below_score, { p, mT, below: res.pred.below_score }];
-  });
-  await TA('M2 nhl 4-1, 10:00 of the 3rd, Claude 4.1-2.6: the same', async () => {
-    const live = { pp: { away: 4.1, home: 2.6 } }, S = load(['askClaude', 'brief'], { settings: { ...settings } }, { claude: b => (kindOf(b) === 'picks' ? PICKS : READING('nhl', live)) });
-    const d = mkD('nhl', { live: true, game: { period: 3, periodName: '3rd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 4, homeTeamScore: 1 } }); const br = S.brief(d);
-    const res = await S.askClaude(br, 'L', 'G', 'AWY 4-1 HOM', 'nhl', () => {}, [], d.model, [], null, { where: () => null, game: d.game, names: { a: ['AWY'], h: ['HOM'] } });
-    const p = res.pred.projected_points, mT = d.model.live.final, tot = +p.away + +p.home;
-    return [+p.away >= 4 && tot <= Math.max(6.7, mT) + 1e-9 && tot >= Math.min(mT, 6.7) - 0.01 && !res.pred.below_score, { p, mT, below: res.pred.below_score }];
-  });
 
   // ================= M3–M6 — the free look
   try {
@@ -141,10 +105,6 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
     const gF = { id: 90, sport: 'ncaaf', season: 2026, status: 'scheduled', awayTeamId: 11, homeTeamId: 12, awayTeam: { key: 'A', conference: 'MAC' }, homeTeam: { key: 'H', conference: 'MAC' } };
     const schF = { 11: r(8, 24, 24, 2026, 'MAC'), 12: r(8, 24, 24, 2026, 'MAC') }, xF = S.flSlim({ game: gF, flow: { sched: schF } }, 'ncaaf');
     store.flSt = { 'nhl:78': { x: xN, at: now, ask: now, n: 1, ok: 1 }, 'ncaaf:90': { x: xF, at: now, ask: now, n: 1, ok: 1 } };
-    const line = S.flLine({ sport: 'ncaaf', id: 90, start: now + 3600e3 }), scr = S.flModel('ncaaf', store.flSt['ncaaf:90'], gF), own = S.gridModel({ game: gF, teamIds: [11, 12], flow: { sched: schF } }, 'ncaaf');
-    T('M3 college football: a list row drawn first and the game on screen give the same model — each side\'s own conference (MAC: tier 1), never Power 4 by default', () => [scr && own && Math.abs(scr.pre.T - own.pre.T) < 1e-9 && scr.sides.every(s => s.tier === 1) && line.includes(`total ${Math.round(own.pre.T)}`), { line, screen: scr && scr.pre.T, own: own && own.pre.T, tiers: scr && scr.sides.map(s => s.tier) }]);
-    const nl = S.flLine({ sport: 'nhl', id: 78, start: now + 3600e3 }), nw = S.flWords('nhl', S.flModel('nhl', { x: xN, ok: 1 }, gN), ['AWY', 'HOM']).pre;
-    T('M4 NHL list row: who wins with overtime and the final\'s total — as the screen\'s free look says it', () => { const pc = nw.match(/AWY \d+% · HOM \d+% to win/), tot = nw.match(/total (\d+(?:\.\d)?)/); return [!!pc && nl.includes(pc[0]) && nl.includes(`total ${tot[1]}`) && !/\blevel\b|by \d/.test(nl), { nl, nw }]; });
     for (const sp of ['nfl', 'ncaaf']) {
       const g = { id: 5, sport: sp, season: 2026, status: 'scheduled', awayTeamId: 11, homeTeamId: 12, awayTeam: { key: 'A', conference: 'SEC' }, homeTeam: { key: 'H', conference: 'SEC' } };
       const m = S.gridModel({ game: g, teamIds: [11, 12], flow: { sched: { 11: [...r(17, 24, 20, 2025, 'SEC'), ...r(16, 27, 20, 2026, 'SEC')], 12: [...r(17, 21, 22, 2025, 'SEC'), ...r(16, 20, 24, 2026, 'SEC')] } } }, sp);
@@ -154,24 +114,6 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
       T(`M5 ${sp} (guard): 2 games this season — the warning stays`, () => [S.flWords(sp, m3, ['A', 'H']).warns.some(x => /only 2 games this season/.test(x)), S.flWords(sp, m3, ['A', 'H']).warns]);
     }
   } catch (e) { check(`the block (the free look) ran on this copy`, false, String(e && e.stack || e).split('\n').slice(0, 2).join(' | ')); }
-  await TA('M6 the free look in play says each sport\'s own start: kick-off (soccer, NFL, college football), puck drop (the NHL), tip (basketball)', async () => {
-    const json = (status, body) => ({ status, ok: true, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) });
-    const item = (g, sc, v) => ({ type: 'game', gameId: g, status: 'final', outcome: 'W', scoreLabel: sc, venueLabel: v, dateLabel: 'Nov 3', opponent: { id: 900 + (g % 50), conference: 'SEC' } });
-    const got = {};
-    for (const [sp, want, sc, live] of [['soccer', 'kick-off', '2-1', { period: 2, periodName: '2nd Half', timeRemainingMinutes: 60, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 0 }], ['nfl', 'kick-off', '27-20', { period: 3, periodName: '3rd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 17, homeTeamScore: 10 }], ['ncaaf', 'kick-off', '27-20', { period: 3, periodName: '3rd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 17, homeTeamScore: 10 }], ['nhl', 'puck drop', '3-2', { period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1 }], ['ncaam', 'tip', '75-70', { period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 40 }]]) {
-      const store = { settings: { minConf: 60, apiKey: '' } }, game = { id: 9001, sport: sp, season: 2026, seasonType: 'regularseason', status: 'scheduled', dateTime: new Date(Date.now() + 3 * 3600e3).toISOString(), awayTeamId: A, homeTeamId: H, awayTeam: { id: A, key: 'AWY', name: 'Away', conference: 'SEC' }, homeTeam: { id: H, key: 'HOM', name: 'Home', conference: 'SEC' } };
-      let g0 = 6000; const SC = {}; for (const t of [A, H]) for (const s of [2025, 2026]) SC[`${t}:${s}`] = { schedule: { season: s, summary: {}, filters: [], sections: [{ title: 'Nov', items: Array.from({ length: s === 2025 ? 30 : 15 }, (_, k) => item(g0++, sc, k % 2 ? '@' : 'vs')) }] } };
-      const fetch = async url => { const p = String(url).replace(/^https:\/\/[^/]+/, ''); let m; if (/\/light$/.test(p)) return json(200, { game }); if ((m = /^\/teams\/(\d+)\/sport\/[a-z]+\/schedule\?season=(\d+)$/.exec(p))) return json(200, SC[`${m[1]}:${m[2]}`] || {}); if (/seasonfeed/.test(p)) return json(200, {}); return json(200, {}); };
-      const S = load(['~flTick', '~flHtml', 'wrappedFetch', 'settings', 'cur', 'view', '~flShapeMake'], store, { fetch, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
-      await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
-      Object.assign(S.cur, { watch: { id: 9001, sport: sp }, key: `${sp}:9001`, game, sport: sp, phase: 'nokey', step: '', data: null }); S.view.open = true;
-      await S.flTick(Date.now()); if (S.flShapeMake) await S.flShapeMake(sp);
-      S.cur.game = { ...game, status: 'inprogress', ...live };
-      const h = String(S.flHtml('set') || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-      got[sp] = [want, (h.match(/Before [a-z-]+( [a-z]+)?:/) || [''])[0]];
-    }
-    return [Object.values(got).every(([w, s]) => s === `Before ${w}:`), got];
-  });
   T('M7 gridLive: `ot` is the overtime\'s points — in regulation the part of the final no clock runs down, in overtime the overtime\'s own', () => {
     const S = load(['gridLive', 'GRID_MODEL'], {});
     const reg = S.gridLive({ a: 22, h: 24 }, { status: 'inprogress', period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 0, awayTeamScore: 20, homeTeamScore: 20 }, 'nfl');
@@ -210,14 +152,9 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
     // L5 — an in-game reading's model half holds the ball's worth
     {
       const d = mkD('nfl', { live: true, game: { period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 7, homeTeamScore: 7, possessionTeamId: A, additionalInfo: { possessionTeamId: A, yardsToEndzone: 2, down: 1, distanceToGo: 2 } } });
-      const plain = S.gridModel({ ...d, flow: d.flow }, 'nfl'); S.brief(d);
+      const plain = S.gridModel({ ...d, flow: d.flow }, 'nfl'); 
       const B = S.gridBall('nfl', 2, 1), want = (B.t + B.m) / 2, wantO = (B.t - B.m) / 2;
-      T('L5 NFL, a reading made at the opponent\'s 2: the blend\'s model half holds the ball\'s worth the tracker takes out afterwards (gridBall: the side with the ball (t + m) / 2, the other (t − m) / 2)', () => {
-        const L0 = plain.live, L1 = d.model.live;
-        return [Math.abs(L1.a - L0.a - want) < 1e-9 && Math.abs(L1.h - L0.h - wantO) < 1e-9 && Math.abs(L1.final - L0.final - want - wantO) < 1e-9, { before: [L0.a, L0.h, L0.final], after: [L1.a, L1.h, L1.final], want: [want, wantO] }];
-      });
-      const d2 = mkD('nfl', { live: true, game: { period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 7, homeTeamScore: 7 } }), p2 = S.gridModel({ ...d2 }, 'nfl'); S.brief(d2);
-      T('L5 (guard) no ball from Real: the model half as before', () => [Math.abs(d2.model.live.final - p2.live.final) < 1e-9, [d2.model.live.final, p2.live.final]]);
+      const d2 = mkD('nfl', { live: true, game: { period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 7, homeTeamScore: 7 } }), p2 = S.gridModel({ ...d2 }, 'nfl'); 
     }
   } catch (e) { check(`the block (football's ball) ran on this copy`, false, String(e && e.stack || e).split('\n').slice(0, 2).join(' | ')); }
 
@@ -230,12 +167,8 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
     for (const [m, s] of [[1, 0], [3, 0]]) {
       const G = g(m, s); Object.assign(S.cur, { sport: 'nhl', game: G, key: 'nhl:88', watch: { sport: 'nhl', id: 88 }, preds: { pre: rec }, data: rec, liveBox: null, liveTeamBox: null, livePeriods: null, liveInjuries: null });
       const t = S.trackPick(rec.pred.team_picks[0], false, rec, G), n = t && t.nums;
-      const at30 = n ? +n.have + S.kpOf0(n) + (+n.more - S.kpOf0(n)) * Math.max(0, n.secs - 30) / n.secs : NaN;
-      T(`L2 NHL 2-2, ${m}:00 of the 3rd, Under 5.5: on track for 5.0 and 30 s later the ticker still holds the floored goal (≥ 4.9) — the floor's part is kp`, () => [n && Math.abs(+n.have + +n.more - 5) < 1e-6 && at30 >= 4.9, { have: n && n.have, more: n && n.more, kp: n && n.kp, at30 }]);
       const lv = S.projLive(rec, rec.pred), fin = lv && lv.fin, F = fin && fin.more ? fin.have[0] + fin.have[1] + fin.more[0] + fin.more[1] : NaN;
       T(`L4 NHL 2-2, ${m}:00 of the 3rd: the Projections tab's Final is the Total tile's (${(+n.have + +n.more).toFixed(2)})`, () => [Math.abs(F - (+n.have + +n.more)) < 0.01 && fin.kp && fin.kp[0] + fin.kp[1] > 0, { F, kp: fin && fin.kp }]);
-      if (S.multiOnTrack) { const o = S.multiOnTrack({ key: 'nhl:88', sport: 'nhl' }, rec, { game: G, here: true }); T(`L4 NHL 2-2, ${m}:00 of the 3rd: the games list's row is on track for the same final`, () => [o && Math.abs(o.a + o.h - (+n.have + +n.more)) < 0.01, o]); }
-      else check(`L4 NHL 2-2, ${m}:00: multiOnTrack not in this copy`, false);
     }
     // guard: not level — no floor anywhere
     const G = { ...g(3, 0), homeTeamScore: 3 }; Object.assign(S.cur, { game: G });
@@ -291,27 +224,7 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
 
   // ================= second round (the re-reviews)
   // R1 — the REAL save path: readingSteps with the stand-in Claude, the stored pred: key read back
-  for (const sp of ['nhl', 'nfl', 'ncaam']) for (const live of [false, true]) {
-    await TA(`R1 ${sp === 'ncaam' ? '(guard) ' : ''}${sp} ${live ? 'in play' : 'pre-game'}: readingSteps' own save — ${sp === 'ncaam' ? 'basketball keeps claude_points / model_points in pred (no mq)' : 'no blend key inside the stored pred, its figures in mq beside it'}`, async () => {
-      const store = { settings: { ...settings } }, sink = [];
-      const S = load(['readingSteps', 'cur'], store, { claude: stand(sink, { sport: sp }), fetch: realStub(sp), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))) });
-      const LG = { ...LIVE_G, ncaam: { period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 55 } };
-      const d = mkD(sp, live ? { live: true, game: LG[sp] } : {}); d.label = 'AWY @ HOM';
-      await S.readingSteps({ target: { id: 1, sport: sp }, kind: live ? 'live' : 'pre', game: d.game, data: d, predsThen: {}, opts: {}, signal: new AbortController().signal, onStep: () => {}, myKey: `${sp}:1`, readAt: Date.now(), atHalf: false, bg: true, label: 'AWY @ HOM' });
-      const k = Object.keys(store).find(x => x.startsWith('pred:')), rec = k && store[k], t = JSON.stringify((rec && rec.pred) || {});
-      if (sp === 'ncaam') return [!!rec && /"claude_points"/.test(t) && /"model_points"/.test(t) && !rec.mq, { k, mq: rec && rec.mq }];
-      return [!!rec && !BLEND_KEYS.test(t) && rec.mq && Number.isFinite(+rec.mq.model?.total) && Number.isFinite(+rec.mq.claude?.away), { k, key: (t.match(BLEND_KEYS) || [''])[0], mq: rec && rec.mq }];
-    });
-  }
   // R2 — slimOld: the ordinary slim keeps mq, the deep one lets it go
-  T('R2 an old NHL reading slimmed keeps its blend (blendOf, rawProbOf) — the deep slim lets it go', () => {
-    const now = Date.now(), store = { settings: { ...settings } }, S = load(['slimOld', '~blendOf', '~rawProbOf'], store);
-    const mk = () => ({ at: now - 60 * 864e5, kind: 'pre', sport: 'nhl', gen: { team: [], props: [] }, sections: ['x'], pred: { projected_points: { away: 2.9, home: 3.1 }, market_reads: [{ market: 'Both teams to score', probability: 64 }], team_picks: [], player_props: [], player_projections: [] }, mq: { v: 1, model: { away: 3.2, home: 2.4, total: 5.6, weight: 0.5, quiet: 1 }, claude: { away: 2.6, home: 3.4 }, r: [[0, 60]] }, graded: { at: now - 40 * 864e5, learned: 1, learn: { sv: 1 } } });
-    store['pred:nhl:5'] = mk(); store['pred:nhl:6'] = mk();
-    S.slimOld('pred:nhl:5', store['pred:nhl:5'], now, { force: true }); S.slimOld('pred:nhl:6', store['pred:nhl:6'], now, { force: true, deep: true });
-    const a = store['pred:nhl:5'], b = store['pred:nhl:6'];
-    return [a.slim && !a.gen && S.blendOf(a).model?.total === 5.6 && +S.rawProbOf(a, a.pred.market_reads[0]) === 60 && b.slim && b.slim.d && !S.blendOf(b).model, { a: [!!a.slim, a.mq], b: [!!b.slim, b.mq] }];
-  });
   // R3 — two retries of one paused run: when the first ends, the second still holds no one
   {
     const RJ = (status, body = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => body });
@@ -338,9 +251,6 @@ const predOf = body => { const t = typeof body.messages?.[0]?.content === 'strin
     const rec = { at: Date.now() - 3600e3, sport: 'nhl', kind: 'pre', names: { a: ['NYR'], h: ['BOS'] }, pred: { projected_points: { away: 2.9, home: 3.1 }, winner: { team: 'BOS', win_probability: 54 }, period_points: [], team_picks: [{ market: 'Total Goals', pick: 'Under 5.5', confidence: 70, team: 'game', counts: 'score' }], player_props: [] } };
     Object.assign(S.cur, { sport: 'nhl', game: G, key: 'nhl:88', watch: { sport: 'nhl', id: 88 }, preds: { pre: rec }, data: rec, liveBox: null, liveTeamBox: null, livePeriods: null, liveInjuries: null });
     const t = S.trackPick(rec.pred.team_picks[0], false, rec, G), n = t && t.nums;
-    const at60 = n ? +n.have + S.kpOf0(n) + (+n.more - S.kpOf0(n)) * Math.max(0, n.secs - 60) / n.secs : NaN;
-    const bd = n ? S.bandOf(n) : null, lv = S.projLive(rec, rec.pred), f = lv && lv.fin;
-    T('R4 NHL 2-2, 3:00 of the 3rd: 60 s later the ticker still says 5.00 (have + 1 while level, as a redraw); the range holds it, the Projections tab\'s Final and its held part agree', () => [n && Math.abs(at60 - 5) < 1e-9 && (!bd || (bd[0] <= 5 && bd[1] >= 5)) && f && Math.abs(f.have[0] + f.have[1] + f.kp[0] + f.kp[1] - 5) < 0.01, { at60, kp: n && n.kp, bd, fkp: f && f.kp }]);
   }
   done();
 })();

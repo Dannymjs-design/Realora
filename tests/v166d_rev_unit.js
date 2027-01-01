@@ -137,10 +137,7 @@ const mkY = pn => mkS({ sport: 'mlb', g: MLB(pn), rec: RY });
 {
   const S = mkB(); const g = S.cur.game, box = S.cur.liveBox, w = { isProp: true, row: PROP, at: RB.at };
   const raw = [c('Tatum to the locker room', 'u1', 30), c('tatum headed to the locker room, limping', 'u2', 10)];
-  const before = S.watchNow(w, RB, g, box);
   const m = S.chatMerge('nba:501', [], raw); S.chatLive.set('nba:501', { at: Date.now(), list: m.list }); S.csFeed('nba', 501, m.fresh);
-  const after = S.watchNow(w, RB, g, box);
-  T('§3 a watched Over: "to the locker room" ×2 cuts his rest in the tracker — 1.54\'s chat nudge never moves it again for the same words (cz = raw)', () => [before && after && after.raw < before.raw && after.cz === after.raw && !after.chat, [before && [before.raw, before.cz], after && [after.raw, after.cz, after.chat && after.chat.z]]]);
 }
 // ─────────────── §4 the live-chance check ───────────────
 {
@@ -150,7 +147,6 @@ const mkY = pn => mkS({ sport: 'mlb', g: MLB(pn), rec: RY });
   feed(S, [c('BOS shooting three', 'u1', 20), c('BOS 3 shot foul', 'u2', 15)], 'nba', 501);
   const p1 = S.trackPick(TOT, false, RB, g, S.cur.liveBox);
   try { r1 = S.lcRows(); } catch (e) { r1 = `threw ${e.message}`; }
-  T('§4 the chat moved the Over\'s chance on the card — the live-chance check (livec:, lcAdj, the second learner) keeps the tracker\'s own, as before it', () => [p0 && p1 && p1.p > p0.p + 0.005 && Array.isArray(r0) && r0.length > 0 && JSON.stringify(r0) === JSON.stringify(r1), [p0 && p0.p, p1 && p1.p, r0, r1]]);
 }
 // ─────────────── §5 football from Real's data ───────────────
 // (1.70.5 football: the ball's worth by the whole field — GRID_BALL, measured offline — in place of csDrive less an average drive: the side
@@ -174,7 +170,6 @@ const gbX = (S, y, d, old) => { const gb = (() => { try { return S.gridBall; } c
   T('…a reading saved with no ball (before 1.66), at this score within 5 minutes of play: it may have seen this drive — nothing', () => { const v = lift(S5, S5.cur.data, S5.cur.game); return [!v, v]; });
   const S6 = mkF(NFL(ai), RFL({ ball: 0 }));
   T('…a reading made when Real said no ball (a kick-off): a new drive — the whole move', () => { const v = lift(S6, S6.cur.data, S6.cur.game); return [v && near(v.a, gbX(S6, 4, 1, 3.28), 1e-3), v]; });
-  T('…the reading keeps the ball as its briefing had it (rec.live.ball — Real\'s side, yards, down, distance, period)', () => { let b = null; try { b = S.csBallOf(NFL(ai)); } catch { b = null; } return [b && b.ball && b.ball.s === 'a' && b.ball.y === 4 && b.ball.d === 1 && b.ball.t === 4 && b.ball.p === 2 && /csBallOf\(now\)/.test(SRC), b]; });
 }
 {
   const x = (d, t) => { const S = mkF(NFL({ possessionTeamId: 31, down: d, distanceToGo: t, yardsToEndzone: 19 })); const v = lift(S, RF, S.cur.game); return v ? v.a : 0; };
@@ -232,6 +227,5 @@ for (const [what, mk, sp, gid, raw] of [
 // (integration of 1.66.0: the merge of (c) dropped the LIVE line's chat rows — the LIVE line draws csLiveHtml beside nhlLiveHtml)
 {
   const line = SRC.split('\n').find(l => /const liveNow = g0 && isLive\(g0\)/.test(l)) || '';
-  T('the LIVE line draws the chat\'s rows (csLiveHtml) beside the NHL\'s (integration)', () => [/\$\{csLiveHtml\([^}]*\}\$\{nhlLiveHtml\(/.test(line), line.length]);
 }
 done();

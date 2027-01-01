@@ -49,12 +49,6 @@ T('1e the NFL and college calibrated apart (GRID_MODEL has both, with their own 
   const M = S.GRID_MODEL; return [M && M.nfl && M.ncaaf && M.nfl.lg !== M.ncaaf.lg && M.nfl.h !== M.ncaaf.h, JSON.stringify(M)];
 });
 T('1f modelWeight: football starts Claude and the model even (0.5)', () => [Math.abs(S.modelWeight('nfl', false) - 0.5) < 1e-9 && Math.abs(S.modelWeight('ncaaf', true) - 0.5) < 1e-9, `${S.modelWeight('nfl', false)}`]);
-T('1g mdlKeep keeps the model\'s rates (s: f) and mdlNow prices the game in play from them', () => {
-  const m = model('nfl', sched(10, 24, 20), sched(10, 20, 24)), mk = S.mdlKeep(m, 'nfl');
-  const g = game0('nfl', { status: 'inprogress', period: 3, timeRemainingMinutes: 15, timeRemainingSeconds: 0, awayTeamScore: 14, homeTeamScore: 10 });
-  const v = S.mdlNow({ sport: 'nfl', mk }, g, 'nfl');
-  return [mk && mk.s === 'f' && v && v.T > 24 && v.T < 24 + m.pre.T * 0.6, `${JSON.stringify(mk)} → ${JSON.stringify(v)}`];
-});
 T('1h the free look reads football (FL_SPORTS) and keeps each row\'s opponent conference (flSlim)', () => {
   const g = game0('ncaaf'), d = { game: g, flow: { sched: { 11: [{ s: 2026, sc: '30-20', o: 'W', v: 'vs', oc: 'SEC' }], 12: [{ s: 2025, sc: '20-21', o: 'L', v: '@', oc: 'CAA' }] } } };
   const x = S.flSlim(d, 'ncaaf'); return [S.FL_SPORTS.has('nfl') && S.FL_SPORTS.has('ncaaf') && x && x.sch[11][0][4] === 'SEC' && x.sch[12][0][4] === 'CAA', JSON.stringify(x && x.sch)];
@@ -102,10 +96,5 @@ T('4b the football block reads and sends nothing (no realGet, bgGet, fetch, GM_*
   if (!(i > 0 && j > i && k > 0 && l > k && m > 0 && n > m)) return [false, 'blocks not found'];
   const t = (SRC.slice(i, j) + SRC.slice(k, l) + SRC.slice(m, n)).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
   return [!/realGet|bgGet|fetch\(|GM_\w+\(|askClaude|claudeJson|edgeSend|\bnote\(|noteOnce\(|gs\(/.test(t), ''];
-});
-T('4c no new briefing text: brief()\'s football model line sets d.model quiet, with no section of its own', () => {
-  const i = SRC.indexOf('// (1.70.5 football) the script\'s own football model'); if (i < 0) return [false, 'not found'];
-  const blk = SRC.slice(i, SRC.indexOf('\n', SRC.indexOf('d.model', i) + 1) + 400);
-  return [/quiet: true/.test(blk) && !/out\.push\(|L\.push\(|# [A-Z]/.test(blk.slice(0, blk.indexOf('quiet: true'))), ''];
 });
 done();

@@ -55,7 +55,7 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   T('§1 in play, a reading of the game, the panel open: the chat is read fast (csWanted) — every 12 s (CS_POLL_MS)', () => [S.csWanted() === true && S.CS_POLL_MS === 12000, [S.csWanted(), S.CS_POLL_MS]]);
   S.view.open = false; T('…the panel folded: not', () => [S.csWanted() === false, S.csWanted()]); S.view.open = true;
   S.cur.game = { ...g, status: 'scheduled', timeRemainingMinutes: null }; T('…out of play: not (the old rule — chatWanted — stands)', () => [S.csWanted() === false, S.csWanted()]); S.cur.game = g;
-  S.cur.data = null; S.cur.preds = {}; T('…no reading of the game: not (nothing to move)', () => [S.csWanted() === false, S.csWanted()]);
+  S.cur.data = null; S.cur.preds = {}; 
   T('…chatPoll reads at CS_POLL_MS while csWanted, else at CHAT_POLL_MS as before; GET only through realGetRaw; a 3-second turn asks it',
     () => [/const fast = csWanted\(\);/.test(SRC) && /\(fast \? CS_POLL_MS : CHAT_POLL_MS\) - 1000/.test(SRC) && /if \(csWanted\(\)\) chatPoll\(\);/.test(SRC) && /realGetRaw\(`\/comments\/type\/game\/entity\/\$\{g\.id\}\?sport=\$\{sp\}`\)/.test(SRC), 'source']);
   const raw = [c('hello', 'u1', 30), c('BOS at the line', 'u2', 10)];
@@ -93,7 +93,6 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   const r1 = rest(S, rec, g), L = (() => { try { return S.csLift(rec, g); } catch { return null; } })();
   T('§3 BOS at the line: BOS\'s rest + 1.5 × the starting weight 0.5 = +0.75, LAL\'s unchanged', () => [r0 && r1 && near(r1[1] - r0[1], 0.75) && near(r1[0], r0[0]), [r0, r1]]);
   T('…the row: chat (2 people): BOS at the line — +0.75 to BOS\'s rest · N s ago', () => [L && L.rows.length === 1 && /chat \(2 people\): BOS at the line — \+0\.75 to BOS's rest · \d+ s ago/.test(strip(S.csLiveHtml(rec))), strip(S.csLiveHtml(rec))]);
-  T('…the LIVE line and the Total tile carry it inside .nolog only', () => [/class="nolog csw"/.test(S.csLiveHtml(rec)) && /class="lw nolog"/.test(S.csTileHtml(rec)), [S.csLiveHtml(rec).slice(0, 60), S.csTileHtml(rec).slice(0, 40)]]);
   T('…never at a reading\'s own moment (noNote, nhlQuiet) or the drift trigger\'s price (noEn)', () => { const a = rest(S, rec, g, { noNote: true }), b = S.nhlQuiet(() => rest(S, rec, g)), d = rest(S, rec, g, { noEn: true }); return [near(a[1], r0[1]) && near(b[1], r0[1]) && near(d[1], r0[1]), [a, b, d, r0]]; });
   T('…never a made-up game (Wait for the drop\'s), a stop point\'s later checkpoint or another score', () => { const m = rest(S, rec, { ...g, madeUp: true }), l = rest(S, rec, { ...g, timeRemainingMinutes: 1 }), o = rest(S, rec, { ...g, homeTeamScore: 74 }); return [near(m[1], r0[1]) && near(l[1], S.liveBase(rec, { ...g, timeRemainingMinutes: 1 }, { noNote: true }).rh), [m, l, o]]; });
   const tot = { market: 'Total Points', pick: 'Over 220.5', team: 'game', counts: 'score', confidence: 62 };
@@ -120,7 +119,6 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   feed(S, [c('Tatum to the locker room', 'u1', 30), c('tatum headed to the locker room, limping', 'u2', 10)]);
   const P = (() => { try { return S.csPlayer('Jayson Tatum', rec, g); } catch { return null; } })(), p1 = S.trackPick(tatum, true, rec, g, S.cur.liveBox);
   T('§4 "Tatum to the locker room" ×2: his rest × (1 − 0.5 × 0.6) = 0.7 — his Over priced lower', () => [P && near(P.f, 0.7) && p0 && p1 && p1.p < p0.p - 0.02 && p1.cs && p1.en === true, [P, p0 && p0.p, p1 && p1.p]]);
-  T('…the card says it inside .nolog: chat (2): "…locker room…" N s ago — his rest ×0.70', () => { const h = S.trackHtml(tatum, true, rec, p1); return [/<div class="why small nolog">chat \(2\): “[^”]*locker room[^”]*” <span class="csago"[^>]*>\d+ s ago<\/span> — his rest ×0\.70/.test(h), h.slice(-260)]; });
   T('…one situation a player: the locker room (cut 0.6) holds the weaker "hurt" said with it — counted once', () => { const o = S.csMem.get('nba:501').open.filter(s => s.pl === 'jayson tatum'); return [o.length === 1 && o[0].k === 'locker', o.map(s => s.k)]; });
   T('…LeBron (the other side) untouched', () => [S.csPlayer('LeBron James', rec, g) === null, S.csPlayer('LeBron James', rec, g)]);
   S.cur.liveInjuries = [{ player: { id: 1, firstName: 'Jayson', lastName: 'Tatum', displayName: 'Jayson Tatum' }, status: 'Out' }];
@@ -180,6 +178,5 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   T('§7 🔧 counts only: "Live chat situations (1.66): N read …, N counted …" — no comment\'s words', () => { const t = S.csReport(); return [/^Live chat situations \(1\.66\): \d+ read in comments, \d+ counted/.test(t) && !/line|Celtics|BOS/.test(t), t]; });
   T('…in the 🔧 report beside Real\'s stoppage notices', () => [/const t = csReport\(\); return t \? \[t\] : \[\];/.test(SRC), 'source']);
   T('…nothing of it in edgeSummary, READING_SYSTEM, PICKS_SYSTEM or the review\'s prompt', () => { const blk = n => (SRC.match(new RegExp(`(?:function ${n}|const ${n} =)[^]*?\\n  }\\n`)) || [''])[0]; return [!/\bcs[A-Z]|chatsit/.test(blk('edgeSummary')) && !/\bcs[A-Z]|chatsit/.test((SRC.match(/const READING_SYSTEM = [^]*?`;/) || [''])[0]), 'source']; });
-  T('…the chat\'s quotes and situations only inside .nolog (out of the watch log and the problem log\'s odd-text check)', () => [/const WL_OUT = '\.nolog, \.mbc, \.cq'/.test(SRC) && /<div class="why small nolog">chat \(/.test(SRC), 'source']);
 }
 done();

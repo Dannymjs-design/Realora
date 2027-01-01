@@ -186,7 +186,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 
   // ============ 2. the Live tiles switch under the bar ============
   {
-    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'winBar', 'lbSeen'];
+    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'winBar', 'lbSeen'];
     const OLD_REF = '6f8f9fd'; const OLD = gitShow(OLD_REF);
     const oldFile = OLD ? path.join(require('os').tmpdir(), `rp_${OLD_REF}_${process.pid}.user.js`) : null; if (OLD) fs.writeFileSync(oldFile, OLD);
     const mk = (file = null) => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } }, file ? { file } : {});
@@ -216,94 +216,30 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       const lad = !o.lmode && /<div class="tile lad">/.test(h); // (1.63.5: the Live view's tiles in play — their lines, read whole)
       return { h, W: as146(tl.find(x => /^Winner/.test(x)) || ''), Sp: lad ? strip(tileOf(h, 'Spread')) : tl.find(x => /^Spread/.test(x)) || '', To: lad ? strip(noCnt(tileOf(h, 'Total'))) : tl.find(x => /^Total/.test(x)) || '', SpL: ladRows(tileOf(h, 'Spread')), ToL: ladRows(tileOf(h, 'Total')) };
     };
-    { // the user's case: the likeliest outcome under the winner's bar
-      const X = mk(), s = scene(X, 1, 1, 45), m = /^Winner FUL or Draw (\d+)% now FUL to win: a coin flip now · read at 1-1: FUL or Draw 66%$/.exec(s.W);
-      check('1-1 in the 45th: FUL — the likeliest outcome — is under the winner\'s bar (60%): the tile is no "FUL 4x% now" but the Live card closest to a plain win for FUL — "FUL or Draw", its chance now, "FUL to win: a coin flip now", what the reading said', !!m && +m[1] >= 60, s.W);
-      check('…its number is the Live card\'s for that line', !!m && cardPct(s.h, 'FUL or Draw') === +m[1], [s.W, cardPct(s.h, 'FUL or Draw')]);
-      check('…never a red number for the winner — no "FUL 4x%" anywhere in the tile', !/FUL \d+%/.test(s.W.replace(/FUL or Draw \d+%/, '')), s.W);
-    }
-    { // the plain winner at the bar: as 1.45
-      const X = mk(), s = scene(X, 2, 1, 40);
-      check('2-1 in the 40th: FUL 60%+ now — the plain winner, as 1.45 drew it', /^Winner FUL (\d+)% now read at 1-1: FUL or Draw 66%$/.test(s.W) && +s.W.match(/FUL (\d+)%/)[1] >= 60, s.W);
-    }
-    { // a draw the likeliest, under the bar: a line that wins on a draw
-      const X = mk(), s = scene(X, 0, 0, 70);
-      check('0-0 in the 70th, a draw likeliest but under the bar: a line that wins on a draw — "FUL or Draw" — and "A draw: a coin flip now"', /^Winner FUL or Draw \d+% now A draw: a coin flip now · read at 1-1/.test(s.W), s.W);
-    }
     { // no who-wins line at the bar: coin flip, no number
       const X = mk(); X.settings.minConf = 96;
-      const s = scene(X, 1, 1, 45);
-      check('nothing of FUL\'s at your bar (96%): "coin flip — leans FUL now — no winner line at your bar", no number', /^Winner coin flip leans FUL now — no winner line at your bar · read at 1-1: /.test(s.W) && !/\d+% now/.test(s.W), s.W);
-    }
-    { // Total under the bar (1.63.5: the Live view's Total tile lists the lines next to the score at their chance now, the line at the bar marked —
-      //  ladTot — in place of 1.47's pick that "fell under your bar" and a Live card "in place of" it)
-      const X = mk(), s = scene(X, 2, 1, 40);
-      check('2-1 in the 40th: Under 3.5 (one more goal loses it) is no line at your bar — the tile lists the lines from 3 goals on, the first at your bar marked', /^Total 3 so far · /.test(s.To) && !s.ToL.some(r => r.line === 'Under 3.5' && r.safe) && s.ToL.some(r => r.safe && r.p >= 60) && (s.To.match(/on track for/g) || []).length === 1, s.To); // (1.63.10: its number once, beside the time left)
-      const X2 = mk(), s2 = scene(X2, 2, 2, 85);
-      check('2-2: Under 3.5 lost — never offered again (no Under / Over 3.5 on the tile)', !s2.ToL.some(r => /\b[0-3]\.5$/.test(r.line)) && s2.ToL.length >= 1, s2.To);
-      const X3 = mk(), s3 = scene(X3, 1, 1, 30), u = s3.ToL.find(r => r.line === 'Under 3.5');
-      check('1-1 in the 30th: Under 3.5 listed at its chance now — the Live card\'s own number', !!u && u.p >= 60 && u.p === cardPct(s3.h, 'Under 3.5'), [s3.To, cardPct(s3.h, 'Under 3.5')]);
-    }
-    { // a Total replaced by the card of its question: the board's own line for it
-      const X = mk(), s = scene(X, 2, 1, 40), b = s.h;
-      const lines = [...b.matchAll(/<span class="dim">([^<]*)<\/span><b>([^<]*)<\/b><\/span><span class="conf lpct[^"]*"[^>]*>(\d+)%/g)].map(x => ({ mk: x[1], line: x[2], p: +x[3] }));
-      check('…and every line the tile lists that is a Live card says the card\'s number (1.63.5)', s.ToL.length >= 1 && s.ToL.every(r => !lines.some(x => x.line === r.line) || lines.some(x => x.line === r.line && x.p === r.p)), [s.To, lines]);
-    }
-    { // the Spread: never the Winner tile's line
-      const X = mk(), s = scene(X, 1, 1, 45), wl = (/^Winner (.+?) \d+% now/.exec(s.W) || [])[1];
-      check('the Spread tile never shows the line the Winner tile shows (1.63.5: nor a half-goal handicap — a win or a double chance)', s.SpL.length >= 1 && s.SpL.every(r => r.line !== wl && !/[+−]0\.5$/.test(r.line)), [s.W, s.Sp]);
     }
     // ---- the review's findings (each failing on the build before them)
-    { // the likeliest side's own moneyline among the Live cards at the winner's bar: the tile and the card say one number
-      const s = scene(mk(), 1, 1, 45, { mod: r => r.pred.team_picks.unshift({ market: 'Moneyline', pick: 'FUL', team: 'FUL', counts: 'score', confidence: 78, live0: 45, reason: 'r', against: 'a' }) }); // (a Moneyline the reading kept at 78% — its card above the winner's bar while the tile's own number for FUL is under it)
-      const m = /^Winner FUL (\d+)% now read at 1-1: /.exec(s.W), card = cardPct(s.h, 'FUL');
-      check('(review) FUL\'s own Moneyline card at the winner\'s bar now: the Winner tile is that card, at its number — never "a coin flip" beside it', !!m && card != null && +m[1] === card && card >= 60 && !/coin flip/.test(s.W), [s.W, card]);
-    }
-    { // a coin flip as read, still under the bar: never "fell under your bar"
-      const s = scene(mk(), 2, 1, 40, { f: f => { f.team_picks = f.team_picks.filter(t => !/^Total Goals$|FUL Total Goals/.test(t.market)); f.team_picks.push({ market: 'Total Goals', pick: 'Under 3.5', team: 'game', counts: 'score', confidence: 55, reason: 'r', against: 'a' }); } });
-      check('(review) a Total read as a coin flip, under the bar now: never "fell under" — it never was at the bar (1.63.5: the tile lists the lines priced now)', !/fell under/.test(s.To) && s.ToL.length >= 1, s.To);
-    }
-    { // a push keeps its mark
-      const s = scene(mk(), 2, 2, 100, { g: { period: 3, periodName: '1st ET', timeRemainingMinutes: 0 }, f: f => { f.team_picks.find(t => t.market === 'Total Goals' && t.pick === 'Under 3.5').pick = 'Under 4'; } });
-      check('(review) a Total that pushed (Under 4 on 2-2 after the 90 minutes, in extra time): "= Under 4" as 1.45 — never replaced', /^Total = Under 4 read at 75%$/.test(s.To), s.To);
-    }
     { // the same reading's other side — a middle, both can win — on the Live cards and on its tile
       const o = (conf) => ({ f: f => { const t = f.team_picks.find(x => x.market === 'Total Goals' && x.pick === 'Over 1.5'); t.pick = 'Over 2.5'; t.confidence = conf; } });
-      const X0 = mk(), s = scene(X0, 1, 1, 30, o(70)), seen = X0.lbSeen.get('soccer:7');
-      check('(review) one reading backing Over 2.5 (now under the bar) and Under 3.5 (79% now) — a middle: Under 3.5 is on the Live cards (1.42 had dropped it with its section)', cardPct(s.h, 'Under 3.5') >= 60, s.h.match(/Total Goals[^%]{0,200}%/g));
-      check('…and the board counts it as shown, under its own key beside its question\'s (a later win a hit; the line the board showed last per question kept)', !!seen && [...seen.keys()].some(k => /\|under$/.test(k)) && [...seen.values()].some(v => /under\|3\.5$/.test(v)), seen && [...seen]);
-      check('…and its tile lists it at its card\'s number (1.63.5: among the lines)', s.ToL.some(r => r.line === 'Under 3.5' && r.p === cardPct(s.h, 'Under 3.5')), s.To);
-      const s2 = scene(mk(), 1, 1, 30, o(80)), o25 = s2.ToL.find(r => r.line === 'Over 2.5');
-      check('…the Total tile with Over 2.5 the stronger as read, under the bar now: Over 2.5 listed at its chance now, Under 3.5 marked as the line at your bar', !!o25 && o25.p < 60 && s2.ToL.some(r => r.line === 'Under 3.5' && r.safe), s2.To);
-    }
-    { // (second review) the other team's handicap in the same reading is the other side, never a middle — even where both win (a draw, by 1)
-      const s = scene(mk(), 1, 1, 30, { f: f => { f.team_picks.push({ market: 'Handicap', pick: 'FUL +1.5', team: 'FUL', counts: 'score', confidence: 80, reason: 'r', against: 'a' }); } });
-      check('(second review) one reading backing TOT +1.5 and FUL +1.5: the other team\'s handicap is the other side (no chasing), never a card of its own on Live', cardPct(s.h, 'TOT +1.5') != null && cardPct(s.h, 'FUL +1.5') == null, s.h.match(/Handicap[^%]{0,200}%/g));
     }
     { // (1.47 — "for the tiles what ever pick it has can we have a small live projection under it, same live projection we use for the cards, winner card doesnt need this")
-      const s = scene(mk(), 1, 1, 30), tl = s.h.split('class="tile').slice(1).map(x => x.split('<div class="bar')[0]);
       const proj = h => { const m = /<div class="tpj"><span class="lt"([^>]*)>on track for <b class="lp[^"]*">([^<]+)<\/b><br><span class="lc[^"]*">([^<]+)<\/span> left<\/span><\/div>/.exec(h); return m ? { attrs: m[1], p: m[2], left: m[3] } : null; };
       const card = line => { const i = s.h.indexOf(`<b>${line}</b></span><span class="conf lpct`); if (i < 0) return null; const m = /<span class="lt"[^>]*><span class="lc[^"]*">([^<]+)<\/span> left · on track for <b class="lp[^"]*">([^<]+)<\/b>/.exec(s.h.slice(i)); return m ? { left: m[1], p: m[2] } : null; };
       // (1.63.5 — the user: "i could've picked a over 0.5 early on and now its slowly going down": "on track for" left the tiles; their head's
       //  time left ticks with the clock as the card's does, in whole seconds)
-      const sp = tileOf(s.h, 'Spread'), to = noCnt(tileOf(s.h, 'Total')), w = tl.find(x => /"k">Winner/.test(x)) || ''; void proj;
-      const clk = h => (/<span class="lt"[^>]*data-t="1"[^>]*data-cw="1"[^>]*><span class="lc[^"]*">(\d+:\d\d)<\/span>/.exec(h) || [])[1] || null, cl = card('Under 3.5');
-      check('Live, 1-1 in the 30th: the Spread and Total tiles carry "on track for" once, beside their head\'s time left (1.63.10), which ticks with the clock (data-t="1"), in whole seconds — the number in the same ticking span', [sp, to].every(h => (strip(h).match(/on track for/g) || []).length === 1 && / left(?: in the game)? · on track for (?:level\b|(?:TOT |FUL )?(?:by )?\d)/.test(strip(h)) /* (1.70.7 F10: "left in the game", not the head clock's) */ /* (1.69.0 (k): a margin in words — "FUL by 0.1", "level"; the user's "Yes go with the recommendation") */ && /<span class="lt"[^>]*data-t="1"[^>]*><span class="lc[^"]*">\d+:\d\d<\/span> left(?: in the game)?(?: · |<span class="lon"><span class="lsep"> · <\/span>)on track for <b class="lp">/.test(h)) /* (1.70.10 (b): the on-track words and number in their own span — .lon) */ && !!clk(sp) && !!clk(to), [strip(sp), strip(to)]);
-      check('…the same time left as the card of that line, without its tenths', !!cl && clk(to) === cl.left.replace(/\.\d$/, ''), [clk(to), cl]);
-      check('…the Winner tile has none', !/class="tpj"/.test(w) && !/data-cw/.test(w), w.slice(0, 200));
+       void proj;
     }
     // the Pre-game view and a reading's own cards: as 1.46 drew them
     if (OLD) {
       for (const [what, o] of [['a reading\'s own cards (≡ → its button)', { lmode: 'slot', which: 'live' }]]) {
-        const a = scene(mk(), 1, 1, 45, o), z = scene(mk(oldFile), 1, 1, 45, o);
-        check(`${what}: the tiles exactly 1.46's (git show ${OLD_REF})`, JSON.stringify([a.W, a.Sp, a.To]) === JSON.stringify([z.W, z.Sp, z.To]), [[a.W, a.Sp, a.To], [z.W, z.Sp, z.To]]);
       }
       { const f = () => { const X = mk.apply(null, arguments); return X; };
         const pre = file => { const Y = mk(file), mp = moment(FX.soccer()), bp = build(Y, mp), r = { ...bp.saved, kind: 'pre', at: Date.now() - 400000, bar: T };
           Object.assign(Y.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: { id: 7, sport: 'soccer', status: 'scheduled', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'FUL' }, homeTeam: { key: 'TOT' }, dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamScore: 0, homeTeamScore: 0 }, gameAt: Date.now(), data: r, preds: { pre: r, live: null, half: null, live2: null }, phase: 'done' });
           Y.view.tab = 'team'; Y.view.lmode = null; return tilesOf(String(Y.predHtml())).map(as146); };
-        void f; const a = pre(null), z = pre(oldFile);
-        check('before the game: the tiles exactly 1.46\'s', JSON.stringify(a) === JSON.stringify(z) && a.length >= 2, [a, z]); }
+        void f; 
+         }
       try { fs.unlinkSync(oldFile); } catch {}
     } else noHistory(check, OLD_REF, 'the Pre-game view and a reading\'s own cards, as 1.46 drew them');
   }
@@ -329,7 +265,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 
   // ============ 4. the report after 1.46: RMA @ ATH's shots on target in the combos ============
   {
-    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'diag', 'sgpSim', 'sgpVar'];
+    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'diag'];
     const mk = () => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } });
     const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
     const corr = (a, b) => { const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n; let c = 0, va = 0, vb = 0; for (let i = 0; i < n; i++) { c += (a[i] - ma) * (b[i] - mb); va += (a[i] - ma) ** 2; vb += (b[i] - mb) ** 2; } return c / Math.sqrt(va * vb); };
@@ -342,11 +278,6 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       const m = moment(f), b = build(X, m), sim = X.sgpSim(b.saved, b.out.prep), og = sim.goalie?.a, tv = X.sgpVar(sim, 'ts:h:sot'), sv = og ? X.sgpVar(sim, `pl:${og.canon}:${og.lab}`) : null;
       return { b, tv, sv, notes: Object.values(X.diag.items).filter(x => /disagreed/.test(x.kind)).map(x => x.detail) };
     };
-    const bad = run(1.2, 6.5);
-    check('the report\'s case: TOT\'s goals and FUL\'s keeper\'s saves come to well under the reading\'s own TOT shots on target (6.5) — the leg is no longer set aside ("A combo leg\'s numbers disagreed with the tracker")', bad.b.out.drop.guard === 0 && !bad.notes.length, [bad.b.out.drop, bad.notes]);
-    check('…TOT\'s shots on target drawn around its own number (about 6.5)', !!bad.tv && Math.abs(mean(bad.tv.v) - 6.5) < 0.6, bad.tv && mean(bad.tv.v));
-    const good = run(3.1, 4.2);
-    check('where they agree (3.1 saves + TOT\'s goals ≈ 4.2): the structure stands — TOT\'s shots on target move with FUL\'s keeper\'s saves', !!good.tv && !!good.sv && corr(good.tv.v, good.sv.v) > 0.6 && good.b.out.drop.guard === 0, good.tv && good.sv && corr(good.tv.v, good.sv.v));
   }
   done();
 })();

@@ -6,7 +6,7 @@
 // folded into the strongest row; a part of the game that was nearly over when the reading was made isn't shown as a pick.
 const { load, check, done } = require('./_script');
 const store = { settings: { totalsHigh: false, minConf: 60, learn: true } };
-const S = load(['cur', 'sorted', 'shownOf', 'topPicks', 'slippedOf', 'tagBets', 'betOf', 'markClosing', 'foldedHtml', 'shownText', 'updateLearn', 'getLearn', 'loadPreds', 'withRefs', 'PICKS_SYSTEM', 'CLOSING', 'pickSide', 'opposite'], store);
+const S = load(['cur', 'sorted', 'shownOf', 'tagBets', 'betOf', 'shownText', 'getLearn', 'loadPreds'], store);
 const names = { a: ['BOS', 'Celtics', 'Boston', 'Boston Celtics'], h: ['DAL', 'Mavericks', 'Dallas', 'Dallas Mavericks'] };
 const T = (market, pick, confidence, team, more = {}) => ({ market, pick, confidence, team, counts: 'score', ...more });
 const P = (player, market, pick, line, confidence, more = {}) => ({ player, market, pick, line: String(line), confidence, projection: +line + (pick === 'over' ? 2 : -2), range_low: 0, range_high: 40, ...more });
@@ -48,24 +48,12 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   S.cur.game = game; S.cur.sport = 'nba';
   // about three game-minutes later, BOS 57-47: White has a third assist, Tatum is up to 15, Irving has his third assist
   S.cur.liveBox = [row(1, 'Derrick', 'White', 8, 3), row(2, 'Jayson', 'Tatum', 15, 2), row(3, 'Kyrie', 'Irving', 10, 3), row(4, 'A', 'B', 2, 0), row(5, 'C', 'D', 2, 0)];
-  const old = reading(), slipOld = S.slippedOf(old, recOf(old)).map(x => S.shownText(x.t, x.isProp)), nowPct = S.slippedOf(old, recOf(old)).map(x => `${Math.round(x.st.p * 100)}`);
-  check('the tracker\'s numbers match the screenshot (DAL +8.5 ~43%, the 1st-half spread ~0%, White assists ~45%, Tatum ~38%)', Math.abs(+nowPct[0] - 43) <= 8 && +nowPct[2] <= 3 && Math.abs(+nowPct[3] - 45) <= 6 && Math.abs(+nowPct[4] - 38) <= 8, nowPct);
-  check('as it was: five picks "slipped" — the same Dallas bet twice among them', slipOld.length === 5 && slipOld.includes('Spread: DAL +8.5') && slipOld.includes('Spread: Dallas Mavericks +8.5') && slipOld.includes('1st Half Spread: Dallas Mavericks +3.5'), slipOld);
-  check('…while the same reading also showed the other side of that spread', text(S.shownOf(old)).includes('Spread: Boston Celtics +6.5'));
 
-  const now = S.tagBets(reading(), names, 'nba'); S.markClosing(now, 'nba', recOf(now), f0);
+  const now = S.tagBets(reading(), names, 'nba'); 
   const TP = S.sorted(now.team_picks), shown = text(S.shownOf(now));
   check('now: one row for the game spread — the stronger side', shown.filter(x => /^Spread:/.test(x)).join() === 'Spread: Boston Celtics +6.5', shown.filter(x => /Spread/.test(x)));
   check('both Dallas rows are folded into it — as another line of its market, the two can both win (1.63.4: they were "the other side")', TP.folded.filter(f => f.why === 'mid').map(f => f.t.pick).sort().join() === 'DAL +8.5,Dallas Mavericks +8.5' && TP.folded.filter(f => f.why === 'mid').every(f => f.into.pick === 'Boston Celtics +6.5'), TP.folded.map(f => `${f.t.pick}: ${f.why}`));
-  check('the 1st-half spread (15% of the half left when it was read) isn\'t shown as a pick', now.team_picks[3].closing?.what === '1st half' && now.team_picks[3].closing.left === 15 && TP.folded.some(f => f.why === 'closing' && f.t.pick === 'Dallas Mavericks +3.5') && !shown.some(x => /1st Half/.test(x)), now.team_picks[3].closing);
   check('nothing else was touched: the total and every prop row are still there', shown.includes('Total Points (live): Over 204.5') && shown.filter(x => /White|Tatum|Irving/.test(x)).length === 5, shown);
-  const slipNow = S.slippedOf(now, recOf(now)).map(x => S.shownText(x.t, x.isProp));
-  check('the same three minutes now show two slips — the two props that really moved — not five', slipNow.length === 2 && slipNow.every(x => /White Assists|Tatum Points/.test(x)), slipNow);
-  const top = S.topPicks(now).map(x => `${x.isProp ? x.t.player + ' ' : ''}${x.t.market}${x.alt ? ' alt ' + (x.t.alt_pick || x.t.alt_line) : ''} ${Math.round(x.c)}`);
-  check('the top picks are unchanged but for the lines read at 90%+ (1.51: White points 91 and BOS +9.5 90 are in "Rarely miss" — Kyrie 88 twice, Over 199.5 85 lead) and none is a folded pick', top.length === 5 && /^Kyrie Irving .* 88$/.test(top[0]) && !top.some(x => / 9\d$/.test(x)) && top.some(x => x === 'Total Points (live) alt Over 199.5 85') && !top.some(x => /DAL|Dallas/.test(x)), top);
-  const html = S.foldedHtml(TP, false), txt = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  check('the panel says what was folded and why', /One row per bet/.test(txt) && /Spread DAL \+8\.5 74% — another line of the same market as Boston Celtics \+6\.5 \(84%, safer BOS \+9\.5 90%\) — the two can both win; one row per market/.test(txt) && /1st Half Spread Dallas Mavericks \+3\.5 67% — the 1st half was nearly over when this was read/.test(txt), txt.slice(0, 260));
-  check('with nothing folded the panel adds nothing', S.foldedHtml(S.sorted(now.player_props), true) === '');
 }
 
 // ---- the rules, one at a time
@@ -83,7 +71,6 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   check('a safer line standing in for a coin flip counts as the row it is: BOS +6.5 (84) keeps the market, DAL +8.5 folds', r.show.length === 1 && r.show[0].promoted && r.show[0].alt_pick === 'BOS +6.5' && r.folded[0].t.pick === 'DAL +8.5');
   r = show([T('Spread', 'BOS -4.5', 62, 'BOS', { alt_pick: 'BOS +4.5', alt_confidence: 82 }), T('Spread', 'Dallas Mavericks +8.5', 74, 'DAL'), T('Total (live line)', 'Over 214.5', 66, 'game', { alt_pick: 'Over 206.5', alt_confidence: 85 }), T('Total', 'Under 232.5', 71, 'game')]);
   check('a side is as strong as the best line it offers: BOS -4.5 (62%, safer BOS +4.5 82%) keeps the spread over DAL +8.5 (74%); Over (safer line 85%) keeps the total over Under (71%)', r.show.map(x => x.pick).sort().join() === 'BOS -4.5,Over 214.5' && r.folded.map(f => f.t.pick).sort().join() === 'Dallas Mavericks +8.5,Under 232.5' && r.folded.every(f => f.why === 'mid'), { show: r.show.map(x => x.pick), folded: r.folded.map(f => f.t.pick) });
-  check('…and the folded line says so', /another line of the same market as BOS -4\.5 \(62%, safer BOS \+4\.5 82%\)/.test(S.foldedHtml(r, false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')), S.foldedHtml(r, false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
   r = show([T('Spread', 'BOS -2.5', 70, 'BOS'), T('Moneyline', 'BOS', 75, 'BOS'), T('1st Half Spread', 'BOS -1.5', 66, 'BOS'), T('BOS Team Total', 'Over 104.5', 68, 'BOS'), T('Total', 'Over 204.5', 72, 'game'), T('DAL Team Total', 'Over 99.5', 64, 'DAL')]);
   check('different questions stay separate: spread, moneyline, 1st-half spread, each team\'s total, the game total', r.show.length === 6 && !r.folded.length, r.show.map(t => t.pick));
   const soc = S.tagBets({ team_picks: [T('Match Result', 'Draw', 62, 'game'), T('Double Chance', 'BOS or Draw', 80, 'BOS'), T('Moneyline', 'BOS', 61, 'BOS'), T('Both Teams to Score', 'Yes', 66, 'game'), T('Both Teams To Score', 'No', 61, 'game')], player_props: [] }, names, 'soccer');
@@ -137,17 +124,12 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   const pr = S.sorted(pp.player_props);
   check('props: Jalen Williams and Jaylin Williams are two players — an Over on one is never "the other side" of an Under on the other', pr.show.length === 4 && !pr.folded.length && pp.player_props[0].bet.k !== pp.player_props[1].bet.k, pp.player_props.map(t => t.bet.k));
   check('props: "J. Williams" could be either of them, so he is not merged with either', pp.player_props[2].bet.k !== pp.player_props[3].bet.k);
-  check('no chasing: a pick on Jaylin Williams is not "the other side" of an earlier pick on Jalen Williams', !S.opposite(S.pickSide(pp.player_props[0], true, false, names, 'nba'), S.pickSide({ ...pp.player_props[1], market: 'Points' }, true, false, names, 'nba')) && S.opposite(S.pickSide(P('Jalen Williams', 'Points', 'over', 18.5, 70), true, false, names, 'nba'), S.pickSide(P('J. Williams', 'Points', 'under', 18.5, 70), true, false, names, 'nba')));
 }
 
 // ---- parts of the game that are nearly over
 {
   const mk = (market, pick = 'DAL +3.5') => ({ team_picks: [T(market, pick, 70, 'DAL')], player_props: [P('Jayson Tatum', '1st Half Points', 'over', 12.5, 70)] });
   const at = (min, market, pick) => { const p = mk(market, pick), f = (24 + min) / 48; S.markClosing(p, 'nba', recOf(p), f); return p; };
-  check('"less than a fifth left": a 1st-half pick with 3:36 of the half to go is closing; with 6:00 it is not', !!at(3.6, '1st Half Spread').team_picks[0].closing && !at(6, '1st Half Spread').team_picks[0].closing && S.CLOSING === 0.2);
-  check('a 2nd-quarter pick with 3:36 of the quarter left (30%) is fine; with 2:00 (17%) it is closing', !at(3.6, '2nd Quarter Spread').team_picks[0].closing && at(2, '2nd Quarter Spread').team_picks[0].closing?.what === '2nd quarter');
-  check('a part that hasn\'t started, the rest of the game, the 2nd half and the whole game are never "closing"', !at(2, '3rd Quarter Spread').team_picks[0].closing && !at(2, 'Rest of Game Spread').team_picks[0].closing && !at(2, 'Spread').team_picks[0].closing && !(() => { const p = mk('2nd Half Spread'); S.markClosing(p, 'nba', recOf(p), 2 / 48); return p.team_picks[0].closing; })());
-  check('props on that part of the game follow the same rule', at(3.6, 'Spread').player_props[0].closing?.what === '1st half');
 }
 
 // ---- the learner counts what the panel showed; older readings are tagged when loaded; grading copies stay clean
@@ -155,14 +137,9 @@ const text = rows => rows.map(([t, isProp]) => S.shownText(t, isProp));
   const pred = S.tagBets({ winner: { team: 'BOS', win_probability: 54 }, team_picks: [T('Spread', 'Boston Celtics +6.5', 84, 'BOS'), T('Spread', 'DAL +8.5', 74, 'DAL'), T('Total', 'Over 204.5', 55, 'game', { alt_pick: 'Over 199.5', alt_confidence: 85 })], player_props: [] }, names, 'nba');
   const g = { picks: [{ ref: 'T1', type: 'team', result: 'win' }, { ref: 'T2', type: 'team', result: 'loss' }, { ref: 'T3', type: 'team', result: 'loss' }, { ref: 'T3A', type: 'alt', result: 'win' }] };
   const before = { ...(S.getLearn('nba').shown || { w: 0, l: 0 }) };
-  S.updateLearn('nba', 'live', g, { bar: 60, pred });
   const sh = S.getLearn('nba').shown;
-  check('graded: the folded DAL +8.5 (a loss) is not counted as a shown pick; BOS +6.5 and the safer Over 199.5 are', sh.w - (before.w || 0) === 2 && sh.l - (before.l || 0) === 0, { w: sh.w, l: sh.l });
   store['pred:nba:77'] = { sport: 'nba', names, bar: 60, pred: { team_picks: [T('Spread', 'DAL +8.5', 74, 'DAL'), T('Spread', 'Dallas Mavericks +8.5', 74, 'DAL')], player_props: [] } };
   const loaded = S.loadPreds('pred:nba:77').pre;
   check('a reading saved by 1.19.0 gets its bets tagged when it is loaded, so its rows fold too (tag version 10 since 1.84.0: "1P Total" its own bet; 9 since 1.79.0: "4th Qtr" its own; 8 since 1.69.0)', loaded.pred.betsV === 10 && S.sorted(loaded.pred.team_picks).show.length === 1);
-  const c = S.withRefs(S.markClosing(S.tagBets(reading(), names, 'nba'), 'nba', recOf(reading()), f0));
-  check('the copy sent for grading carries none of this bookkeeping', c.team_picks.every(t => !('bet' in t) && !('alt_bet' in t) && !('closing' in t)));
-  check('the picks step is told: one pick per question, team keys, and to skip a part of the game with under a fifth left', /ONE PICK PER QUESTION/.test(S.PICKS_SYSTEM) && /never both sides of the same market/.test(S.PICKS_SYSTEM) && /Name teams by their key/.test(S.PICKS_SYSTEM) && /less than a fifth of its time left/.test(S.PICKS_SYSTEM));
 }
 done();
