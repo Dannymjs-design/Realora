@@ -1,3 +1,4 @@
+// (the visual review of 1.95.0, its 10: no long dash in the panel's own words: "Live: now", "Final: actual", a comma or a full stop elsewhere)
 // 1.28 — the Projections tab, live (the user: "i just saw a total tackles move from 30 to 29 to 38 — we might need something similar to a
 // live projection we have for the picks"). While the game on screen is on, each number there shows what Real's box has now and where it
 // is projected to end ("8 › 15.4"), from the picks' own live arithmetic (liveBase / teamRest), the projection running with Real's clock
@@ -43,6 +44,7 @@ const PRE_PARTS = '<div class="tbl"><table><thead><tr><th>Score by part</th><th>
 const PRE_PLAYERS = '<div class="tbl"><table><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>3FG</th><th>FG%</th></tr></thead><tbody><tr class="team-h"><td colspan="5">IND</td></tr><tr><td><button class="lnk pl" data-act="pl" data-k="ind|pascal siakam" aria-expanded="true">Pascal Siakam</button></td><td title="likely 16–32">24</td><td title="likely 4–11">7</td><td>2.1/5.5</td><td>51</td></tr><tr class="team-h"><td colspan="5">CLE</td></tr><tr><td><button class="lnk pl" data-act="pl" data-k="cle|jarrett allen" aria-expanded="false">Jarrett Allen</button></td><td title="likely 8–20">13.6</td><td title="likely 6–15">10.2</td><td></td><td></td></tr></tbody></table></div>';
 // (1.84.61: the parts are shared out from the Final, so they add up to it. The rows here come to 27 + 28 = 55 for IND where the rest had 41.25 for a rest of 41.5: 13.4 and 27.8 in place of 13.5 and 28; the title says what the reading had)
 const AS = (r, v) => `<td title="the reading: ${r} — from here, its share of the Final's rest">${v}</td>`, ADDS = 'the parts add up to it — each is shown to a tenth, so the parts as shown can be 0.1 or 0.2 off it from the rounding alone';
+const tenth = h => h.replace(/(>\d+)\.0(?=<)/g, '$1'); // (1.100.0: "13.0" beside "12.4", its tenth said: taken off to compare)
 const partsOf = h => { const i = h.indexOf('<div class="tbl"><table><thead><tr><th>Score by part'), j = h.indexOf('<div class="tbl"><table><thead><tr><th>The reading'); return i < 0 ? '' : h.slice(i, j < 0 ? undefined : j); };
 const playersOf = h => { const i = h.indexOf('<div class="tbl"><table><thead><tr><th>Player</th>'); if (i < 0) return ''; const s = h.slice(i), j = s.indexOf('</tbody></table></div>'); return s.slice(0, j + 22).replace(/<tr class="plx">[^]*?<\/td><\/tr>/g, '').replace(/<span class="pst [^>]*>[^<]*<\/span>/g, '') /* (1.96.0: whether he is playing stands beside his name — v310_status_unit's) */; };
 const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
@@ -59,9 +61,11 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
 
   // ── before the game: exactly as 1.27.1 drew it
 
+
   // ── live: Q3 6:00 left, IND 80-78 (a pre-game reading)
-  const legend = '<div class="dim small msg">Live — now › on track for · <span class="lt" data-s="1080" data-h="0" data-m="0" data-t="1"><span class="lc">18:00</span> left</span> · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>'; // (1.70.10 c: the legend ends with the numbers' colours said)
+  const legend = '<div class="dim small msg">Live: now › on track for · <span class="lt" data-s="1080" data-h="0" data-m="0" data-t="1"><span class="lc">18:00</span> left</span> · <span class="g-a">green</span> above the reading, <span class="g-f">red</span> below</div>'; // (1.70.10 c: the legend ends with the numbers' colours said)
   // (1.67.0 m2, LAL @ MIN: "9.5/9.4" threes at 7/10 — the tries now run with the made part: 4 tried + 5.5 × 18/48 still to come = 6.1)
+
 
   // a player who has fouled out adds nothing more and stops; one not in the box yet starts from 0
   { const box = F.box.map(b => (b.player.lastName === 'Allen' ? { ...b, statValues: sv({ pts: 9, reb: 8, pf: 6 }) } : b));
