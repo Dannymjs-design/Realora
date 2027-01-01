@@ -2,6 +2,7 @@
 // issue on the realora top selections too"). The real script on a computer, a made-up evening, a real mouse with a wheel. Run: node tests/v1843_wheel.js (RP_FILE=<another copy>: 1.84.2 has 1a, 2 and 4 wrong).
 // Ends with "N checks, 0 wrong" and "errors []". Nothing here talks to Real.
 'use strict';
+process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js'), EV = require('../tools/preview/evening.js');
 const HOUR = 3600e3, NOW = '2026-12-23T23:02:00Z'; let checks = 0, wrong = 0;
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${!ok && got !== undefined ? ` → ${JSON.stringify(got).slice(0, 500)}` : ''}`); };

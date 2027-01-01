@@ -17,6 +17,7 @@
 //   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--long-start] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
+process.env.PV_GAME ??= '1'; // (1.98.0: these views are of the panel with its game view)
 const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), MORE = require('./more.js'), EV = require('./evening.js'), BD = require('./board.js');
 
 const ROOT = path.join(__dirname, '..', '..');

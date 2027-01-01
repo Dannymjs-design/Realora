@@ -3,7 +3,7 @@
 // the tray never folded again. The fold reads the hover as it is (trayHovered): the pointer away, it folds by itself.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;')
   .replace('}, 36000);', '}, 2500);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), BOS = { id: 5, key: 'BOS', name: 'Celtics' }, DAL = { id: 6, key: 'DAL', name: 'Mavericks' };
 const LAL = { id: 9, key: 'LAL', name: 'Lakers' }, DEN = { id: 10, key: 'DEN', name: 'Nuggets' }; // (1.51: the panel always stays on screen — a reading is off screen once another game is, so the tests leave for LAL @ DEN, held: it reads nothing)

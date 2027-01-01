@@ -2,6 +2,7 @@
 // owner's does; 1.45: "fix it where it works even with that enabled"). After each tap what moves is read off the browser itself. Run: node tests/v185_motion.js
 // (RP_FILE=<another copy>: 1.83.2 moves nothing). Ends with "N checks, 0 wrong" and "errors []". Nothing here talks to Real.
 'use strict';
+process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 let checks = 0, wrong = 0; const errs = [];

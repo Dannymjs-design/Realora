@@ -2,6 +2,7 @@
 // play, on a phone, a full draw asked for every 100 ms the way a score or a live check asks for one (a stand-in: __ask). Run: node tests/v185_taps.js
 // (RP_FILE=<another copy>: 1.83.2 gets the marked ones wrong). Ends with "N checks, 0 wrong" and "errors []". Nothing here talks to Real.
 'use strict';
+process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 let checks = 0, wrong = 0; const errs = [];

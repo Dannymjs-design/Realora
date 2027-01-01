@@ -8,7 +8,7 @@
 //   - GET only to Real, nothing asked of Claude, no page error
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;')
   .replace('}, 36000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
   .replace('}, 18000 + 11);', '}, 1500);');
 if (!/\}, 1500\);/.test(script)) throw new Error('the late-news interval is not where this test speeds it up');

@@ -8,7 +8,7 @@
 //  - GET only to Real, nothing to any other host, no page errors.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false, onStats: false }').replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;')
   .replace('}, 36000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), T = { 1: { id: 1, key: 'UTAH', name: 'Mammoth' }, 2: { id: 2, key: 'VGK', name: 'Golden Knights' } };
 const start = new Date(now - 100 * 60000).toISOString().replace(/\.\d+Z$/, 'Z');

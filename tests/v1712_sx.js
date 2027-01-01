@@ -7,6 +7,7 @@
 // (1.72.0: a period split by the clock — its row on one line of a 360 px phone, a tap on it that asks Real nothing and keeps the focus —, and in play
 // the number a player is on track for, moving by itself. 1.71.3's page gets those wrong.)
 'use strict';
+process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 let checks = 0, wrong = 0; const errs = [];

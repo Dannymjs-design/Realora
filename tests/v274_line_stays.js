@@ -1,6 +1,7 @@
 // 1.93.0 — the page stays put while the line is stepped, in a browser. The owner, Dec 30 2026: "Raising or lowering the line makes the page move down. It should stay put". The real script on the preview's made-up NBA game: a player's page on a phone and on a computer, scrolled to where the line's
 // own row is in reach, + and − pressed again and again. Run: node tests/v274_line_stays.js   (RP_FILE=<another copy>: 1.92.0's row moves by 10 px and more). Ends with "N checks, 0 wrong" and "errors []".
 'use strict';
+process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN; let checks = 0, wrong = 0; const errs = [];
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${JSON.stringify(got)}` : ''}`); };

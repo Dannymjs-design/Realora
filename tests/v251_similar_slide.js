@@ -1,6 +1,7 @@
 // (the owner, Dec 28 2026: "if h2h is at 0 there should be a animation of the ~ slidding into the h2h spot and h2h card disappearing but with a delay so iser can see it was no h2h data") In a real page: "H2H, none" stands, then the similar teams' tile slides into its place.
 // Run: node tests/v251_similar_slide.js   (Playwright with its Chromium; about 40 seconds)
 'use strict';
+process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js'); let n = 0, bad = 0; const errs = [], check = (w, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${w}${got === undefined ? '' : ` → ${JSON.stringify(got)}`}`); };
 (async () => {
   const B = await H.launch(), at = Date.now() - 3600e3, T0 = Math.floor(Date.now() / 60e3) * 60e3 + 3 * 3600e3, T = FX.TEAMS.nba;

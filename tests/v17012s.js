@@ -8,6 +8,7 @@
 // node tests/v17012s.js (NODE_PATH / PUPPETEER_EXECUTABLE_PATH as the other browser tests; Playwright's Chromium where it resolves)
 'use strict';
 process.env.TZ = process.env.TZ || 'America/New_York';
+process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 let n = 0, wrong = 0; const errors = [];
 const check = (what, ok, got) => { n++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };

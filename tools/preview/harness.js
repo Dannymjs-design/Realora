@@ -65,6 +65,7 @@ function loadScript(extra = []) {
   let s = fs.readFileSync(SCRIPT_FILE, 'utf8');
   for (const [a, b] of [...SPEED, ...extra]) { if (!s.includes(a)) throw new Error(`the script no longer has the string the preview replaces: ${a} (see tools/preview/README.md)`); s = s.replace(a, b); }
   if (process.env.PV_TWICE) { const a = "  function render() { return slowTime('draw', renderNow); }"; if (!s.includes(a)) throw new Error('--twice: render() is not written as it was'); const on = MEMS.filter(n => new RegExp(`(?:const|let|,) ${n} = new (?:Map|Set)\\(\\)`).test(s)); s = s.replace(a, () => `${a}${TWICE.replace('/*MEM*/', on.join(', '))}\n`); }
+  if (process.env.PV_GAME) s = s.replace('const GAME_VIEW = false;', 'const GAME_VIEW = true;'); // (1.98.0: the browser tests from before the panel was Stats alone)
   const v = (/^\/\/ @version\s+(\S+)/m.exec(s) || [])[1] || '0';
   return { script: s, version: v };
 }
@@ -117,7 +118,7 @@ function initJs({ off, store, version }) {
         window.__batch(String(o.method || 'GET'), sub, String(o.data || '')).then(r => setTimeout(() => { if (!ab) o.onload({ status: r.status, responseText: r.text }); }, 30));
         return { abort() { ab = true; o.onabort && o.onabort(); } };
       }
-      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/readings$/.test(url)) { setTimeout(() => o.onload({ status: 200, responseText: '{"ok":true}' }), 30); return { abort() {} }; }
+      if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/readings$/.test(url)) { (window.__edgeReads ||= []).push(String(o.data || '')); setTimeout(() => o.onload({ status: 200, responseText: '{"ok":true}' }), 30); return { abort() {} }; }
       if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/(?:lines|test)$/.test(url) && window.__edge) { window.__edge(String(o.data || '')).then(t => setTimeout(() => o.onload({ status: 200, responseText: t }), 30)); return { abort() {} }; } // (1.81.0, S.edge: the owner's own server stood in for — every line taken but those named)
       if (/^https:\\/\\/edgehq\\.up\\.railway\\.app\\/api\\/realora\\/board$/.test(url) && window.__board) { window.__board(String(o.data || '')).then(t => setTimeout(() => { const r = JSON.parse(t); o.onload({ status: r.status, responseText: JSON.stringify(r.json) }); }, 60)); return { abort() {} }; } // (1.97.0, S.board: the lines of the owner's apps, made up — board.js; with none set, an Edge that hasn't got them)
       if (!/^https:\\/\\/api\\.anthropic\\.com\\/v1\\/messages$/.test(url)) { try { window.__offHost(url); } catch (e) {} setTimeout(() => o.onerror && o.onerror({ status: 0, error: 'offline in the preview' }), 20); return { abort() {} }; }
