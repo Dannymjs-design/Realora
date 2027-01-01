@@ -24725,7 +24725,7 @@
   const sxNbV = sp => { const B = HM_BULK[sp] ? HM.B.get(sp) : HM.C.get(sp); return `${sxVer}|${B ? B.ver : 0}|${Math.floor(Date.now() / 6e4)}|${cur.gameId || ''}|${HM.lv}|${HM.mv}|${hmNv(sp)}|${HM.xv || 0}`; };
   function sxNbOf(sel, q, x = {}) {
     const sp = sel.sp, id = String(sel.id), est = x.est ? 1 : 0, N = est ? null : sxPjNow(sp), o = x.o || null, C = est ? null : sxNbC(q), w = z => (z ? [z.id, z.on] : 0), pos = sel.pos || sxPosOf.get(`${sp}:${id}`) || '';
-    if (sp === 'nba') try { sxRtbAsk(!!o); } catch { /* without it */ } const k = JSON.stringify([wpKy(sp) /* (1.95.0) */, RTB.no ? 1 : 0 /* (1.100.0) */, id, sel.tid || '', pos, x.i || 0, est, q.venue || 0, q.opp || 0, q.sea || 0, w(q.wo), w(q.wo2), q.comp || 0, q.now ? 1 : 0, q.bo || 0, q.pn || 0, q.gm || 0, q.gr ? q.gr.st : 0, q.st ?? 2, (q.from && [q.from.gid, q.from.opp]) || 0, q.ld ? 1 : 0, C, o && !x.hk ? [o.f, o.el, o.left, o.per, o.ot || 0, o.sc, o.m, o.out || 0, o.off ?? '', o.on ?? '', o.lead ?? '', o.stay ?? '', o.back ?? '', o.s5 ?? '', o.fl ?? '', o.hi || 0, o.cl ?? ''] : +!!o]), v = sxNbV(sp);
+    const k = JSON.stringify([wpKy(sp) /* (1.95.0) */, RTB.no ? 1 : 0 /* (1.100.0) */, id, sel.tid || '', pos, x.i || 0, est, q.venue || 0, q.opp || 0, q.sea || 0, w(q.wo), w(q.wo2), q.comp || 0, q.now ? 1 : 0, q.bo || 0, q.pn || 0, q.gm || 0, q.gr ? q.gr.st : 0, q.st ?? 2, (q.from && [q.from.gid, q.from.opp]) || 0, q.ld ? 1 : 0, C, o && !x.hk ? [o.f, o.el, o.left, o.per, o.ot || 0, o.sc, o.m, o.out || 0, o.off ?? '', o.on ?? '', o.lead ?? '', o.stay ?? '', o.back ?? '', o.s5 ?? '', o.fl ?? '', o.hi || 0, o.cl ?? ''] : +!!o]), v = sxNbV(sp);
     let rd = null, ai = null; if (!est) { const g = sxNbG(sel, sel.tid || hmSide(sp, id), q); ai = g ? svrOf(sp, g.id, 'p', id) : null; /* (1.99.0) */ const scr = !!g && !!cur.game && cur.sport === sp && String(cur.game.id) === g.id && !isEnded(cur.game); rd = g && !scr ? hmRd(g) : null; if (rd && rd.live) rd = null; } // (the saved reading of a game that isn't the one on screen: the row and the page both go from it)
     const m = x.hk || x.pre ? null : sxNbM.get(k); if (m && m.v === v && m.N === N && m.rd === rd && m.ai === ai && m.bx === ((o && o.bx) || null)) return m.B;
     const B = { sp, sel, id, F: sxFam(sp), pos, q, f: sxNbF(q), est, N, C, o, hk: x.hk || null, pre: x.pre || null, r: new Map(), n: new Map(), w: new Map() }; if (!x.hk && !x.pre) { sxNbM.delete(k); sxNbM.set(k, { v, N, rd, ai, bx: (o && o.bx) || null, B }); while (sxNbM.size > 160) sxNbM.delete(sxNbM.keys().next().value); }
@@ -24746,7 +24746,7 @@
    * Where the games by the second come from: one table a night, made by his Edge of BALLDONTLIE's plays (`edge_race`, tests/_race.json is both repositories'), the same for a page, a row, a saved line, his other devices and Edge's engine. Nothing is read of Real for it, and nothing of it is stored.
    * Nobody is moved by a table that isn't proven theirs: the man of that whole name, three games and ten counts at least held to Real's own rows, 95 in 100 the same. No table, no proof, fewer than three games, a side, overtime, another league: to the digit as before. What a saved line's reading tells Claude is worked out without it (sxRtbNo). */
   const SX_RTB = { n: 20, min: 3, K: 16, hc: 2, hm: 20, sf: 0.25, a: 0.625, b: 0.875, fl: { pts: 6, reb: 3, ast: 2, fga: 5 }, ttl: 2 * 3600, again: 600, wait: 2500 }, SX_RTL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const RTB = { T: null, b: null, of: new Map(), he: new Map(), no: 0, t: 0, w: 0 }, sxRtbNo = f => { RTB.no++; try { return f(); } finally { RTB.no--; } };
+  const RTB = { T: null, b: null, of: new Map(), he: new Map(), no: 0, w: 0 }, sxRtbNo = f => { RTB.no++; try { return f(); } finally { RTB.no--; } };
   const sxRtbAt = (s, i) => SX_RTL.indexOf(s[i]) * 64 + SX_RTL.indexOf(s[i + 1]), sxRtbP = () => `/nba/v1/edge_race?season=${bdSea('nba')}`;
   /** How many of a stat's moments were by that second of the game (w: each is told with its worth). */
   const sxRtbN = (s, w, sec) => { let n = 0; for (let i = 0; i < s.length; i += w ? 3 : 2) if (sxRtbAt(s, i) <= sec) n += w ? +s[i + 2] : 1; return n; };
@@ -24772,8 +24772,8 @@
     const sec = Math.round(Math.max(0, o.f) * 2880), d = o.sc[0] - o.sc[1], c = SX_RTB.hc * Math.sqrt(Math.max(1, m / 2)); let W = 0, A = 0; for (const x of L) { const n = sxRtbN(x.s[k], k === 'pts', sec), w = Math.exp(-0.5 * (((n - has) / c) ** 2 + ((x.h * sxRtbM(x.g, sec) - d) / SX_RTB.hm) ** 2)) * (numOk(o.s5) && x.st != null && +x.st !== +o.s5 ? SX_RTB.sf : 1); W += w; A += w * (sxRtbN(x.s[k], k === 'pts', 4095) - n); }
     return y + Math.min(1, (SX_RTB.b - o.f) / (SX_RTB.b - SX_RTB.a)) * ((SX_RTB.K * y + A) / (SX_RTB.K + W) - y);
   }
-  /** The table asked of Edge ahead: with any number of an NBA player's on screen, first in line once one is in play; looked for again every two hours, every ten minutes while there is none. */
-  function sxRtbAsk(on) { if (sxStill) return; const t = Date.now(); if (t >= RTB.t && t - RTB.t < 1000) return; RTB.t = t; const p = sxRtbP(); bdAsk(p, { ttl: RTB.T ? SX_RTB.ttl : SX_RTB.again, rank: on ? 1 : 2, behind: 1, own: 1, while: () => view.open }); sxRtbGot(); }
+  /** The table asked of Edge ahead, as a page or the main screen is drawn (wpLook; never by a number being asked): on a day with an NBA game or on an NBA player's page, first in line once one is in play; looked for again every two hours, every ten minutes while there is none. */
+  function sxRtbAsk() { const G = hmGames('nba'), me = view.sx && view.sx.sel; if (!G.length && !(me && me.sp === 'nba')) return; const p = sxRtbP(), on = G.some(g => hmNow(g).st === 1); bdAsk(p, { ttl: RTB.T ? SX_RTB.ttl : SX_RTB.again, rank: on ? 1 : 2, behind: 1, own: 1, while: () => view.open }); sxRtbGot(); }
   function sxRtbGot() { const b = bdWas(sxRtbP()); if (!b || b === RTB.b) return; RTB.b = b; sxRtbIn(b); }
   /** …and every number made with the last one made anew (Edge's engine hands its table in here). */
   function sxRtbIn(b) { if (!sxRtbPut(b)) return false; sxVer++; HM.ver++; setTimeout(() => { try { sxKick(); hmKick(); } catch { /* the next draw */ } }, 0); return true; }
@@ -25975,7 +25975,7 @@
   }
   /** What stands is drawn first; this only asks and, where something new has come, puts it in place. */
   function wpLook(now = Date.now()) {
-    if (now - WP.t < 1000 && now >= WP.t) return; WP.t = now; try { if (!view.sx || !bdEnv().on) { return; } wpLoad(); const W = wpWant(now); wpPage(now);
+    if (now - WP.t < 1000 && now >= WP.t) return; WP.t = now; try { if (!view.sx || !bdEnv().on) { return; } wpLoad(); sxRtbAsk(); /* (1.100.0) */ const W = wpWant(now); wpPage(now);
       for (const sp of ['nba', 'nhl']) if (W.G.get(sp)) wpLine(sp, W.G.get(sp), now); for (const sp of W.S) wpInj(sp, W, now); if (W.me && W.me.sp === 'nfl' && W.me.st === 0 && W.me.t > now) wpNfl(W.me, now); if (W.G.get('soccer')) wpXi(W.G.get('soccer'), now, W.me); } catch (e) { noteOnce('Who plays tonight could not be looked up', errLine(e)); }
   }
   /** What a page has already said, and since when: { k, t }. */
