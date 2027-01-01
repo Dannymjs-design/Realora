@@ -1249,7 +1249,7 @@ async function rdScenario(B, device) {
   };
   const W = n => wanted(n, device), table = S => H.inRoot(S.page, r => { const e = r.querySelector('[data-hmp="tb"]'); if (e) e.scrollIntoView({ block: 'start' }); return !!e; });
   if (['game-live', 'game-live-table', 'read-saved', 'read-race', 'read-player'].some(W)) await at(LIVE, 'nba', async S => {
-    await capture(S, 'game-live'); await table(S); await capture(S, 'game-live-table', { wait: 600 }); if (!(await H.until(() => Object.keys(S.store).some(k => /^svr:/.test(k)), 60000))) console.log('   (a saved line\'s game: no reading of it)'); await H.sleep(1500);
+    if (!(await H.until(() => Object.keys(S.store).some(k => /^svr:/.test(k)), 60000))) console.log('   (a saved line\'s game: no reading of it)'); await H.sleep(1500); await capture(S, 'game-live'); await table(S); await capture(S, 'game-live-table', { wait: 1500 });
     await H.click(S.page, '[data-act="nvSaved"]'); await H.sleep(4000); await capture(S, 'read-saved'); await H.click(S.page, '[data-act="sxSvGo"][data-i="0"]'); await H.sleep(9000); await capture(S, 'read-race'); await H.click(S.page, '[data-act="sxPgV"][data-v="c"]'); await H.until(() => H.has(S.page, '[data-sxp="ch"] svg'), 20000); await H.sleep(5000); await capture(S, 'read-player');
   });
   if (W('game-nhl')) await at(LIVE, 'nhl', S => capture(S, 'game-nhl'));
