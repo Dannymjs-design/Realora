@@ -30308,8 +30308,8 @@
     const g = [sxNwY(m.sel), sxNwOver(m.sel)].map(y => y && y.game).find(x => x && String(x.id ?? '') === String(T.gid)), o = !g ? '' : String((sp === 'tennis' ? (T.home ? g.awayPlayerId : g.homePlayerId) : T.home ? g.awayTeamId : g.homeTeamId) ?? ''), rt = m.pool.some(x => x.rt);
     const nil = !!g && !(+g.awayTeamScore || +g.homeTeamScore); return { nil, c: dn || sxLvC(st, kind, v, kind === 'bin' ? 0.5 : +m.line, nil), me: (q.venue === 'all' || (q.venue === 'home') === !!T.home) && (!sxVsOn(q) || (!!o && o === String(m.oppTid))), h: !!o && o === String(m.nxTid) && (q.venue === 'all' || (q.venue === 'home') === !!T.home), g: { gid: '~', v, home: !!T.home, at: T.home ? 'vs' : '@', opp: T.opp || '', oppTid: o, d: '', sea: +m.ent.cur, tn: dn && !T.wait && !rt ? 2 : 1, ...(T.lv ? { lv: T.lv } : {}) } };
   }
-  /** How it stands in the counts, in a word: a change of it is a new page (sxSig). */
-  const sxLvW = (z, m) => (!z ? '' : !z.c ? 'o' : `${z.g.tn}${+z.me}${+z.h}${Math.sign(m.kind === 'bin' ? z.g.v - 0.5 : m.kind === 'spread' ? z.g.v + m.line : z.g.v - m.line)}`), sxLvK = () => { const M = view.sx && sxUi.m && sxUi.m.q === view.sx && !sxUi.m.pf ? sxUi.m : null; try { return M ? sxLvW(sxLvG(M), M) : ''; } catch { return ''; } };
+  /** How it stands in the counts, in a word: a change of it is a new page (sxSig). Over, its number too (1.106.3: it is in the averages then, and Real puts a count right in the seconds after a quarter or a game ends: the strip said 32 and the averages beside it went by 34 for half a minute). */
+  const sxLvW = (z, m) => (!z ? '' : !z.c ? 'o' : `${z.g.tn}${z.g.tn === 2 ? `${z.g.v}:` : ''}${+z.me}${+z.h}${Math.sign(m.kind === 'bin' ? z.g.v - 0.5 : m.kind === 'spread' ? z.g.v + m.line : z.g.v - m.line)}`), sxLvK = () => { const M = view.sx && sxUi.m && sxUi.m.q === view.sx && !sxUi.m.pf ? sxUi.m : null; try { return M ? sxLvW(sxLvG(M), M) : ''; } catch { return ''; } };
   /** The line under the tiles while it is on: whether tonight is in them yet. */
   const sxOu = m => !!m.cgC && m.cgC !== m.cg; // (a bar of the chart gives its place in the counts to tonight)
   function sxLvNote(m) {

@@ -28,6 +28,13 @@ const cell = (x, id, l) => { const r = x.st.playerBoxScores.find(b => String(b.p
     const w = await world({ names: N }), x = at('soccer', L2); cell(x, F.id, 'chance').value = 2; cell(x, F.id, 'sot').value = 1; put(w.S, 'soccer', x); await w.open(F, { stat: 'sh' }); const t0 = w.S.sxTonight(F, { stat: 'sh', part: 'full' }), a = w.S.sxTn();
     const y = JSON.parse(J(x)); cell(y, F.id, 'sot').value = 2; put(w.S, 'soccer', y, S0(w)); const t1 = w.S.sxTonight(F, { stat: 'sh', part: 'full' }), b = w.S.sxTn(); return [t0.v === 2 && t1.v === 2 && J(t0.seg) !== J(t1.seg) && a !== b && !/\|/.test(b), [t0.seg, t1.seg, a, b]]; });
 
+  /* ---- 3 */
+  const E3 = { period: 3, min: 0, sec: 0, a: 92, h: 86 }, t = side('nba'), q3 = (x, n) => { const P = x.st.gameBoxScore.periods[2], d = n - P.awayTeamScore; P.awayTeamScore += d; x.game.awayTeamScore += d; x.game.periodName = 'End 3rd'; return x; };
+  await T("3. a quarter that is over and is put right by Real, 34 to 32, both over the line: the averages go by 32 too (the page is another one, every count of it)", async () => {
+    const w = await world({ names: N }); put(w.S, 'nba', q3(at('nba', E3), 34)); const r = await w.open(t, { stat: 'pts', part: 'q3', line: 29.5 }), a = w.S.sxLvK(); put(w.S, 'nba', q3(at('nba', E3), 32), S0(w)); const b = w.S.sxLvK(), T3 = w.S.sxTonight(t, { stat: 'pts', part: 'q3' }); return [T3.v === 32 && T3.s === 'done' && !!a && a !== b, [a, b, T3.v, words(r.part('pj')).slice(0, 60)]]; });
+  await T('3b …one still being played is in no average: its number moves the tick alone, never the whole page', async () => {
+    const w = await world({ names: N }), L = { period: 3, min: 2, sec: 0, a: 92, h: 86 }, on = n => { const x = q3(at('nba', L), n); x.game.periodName = '3rd'; return x; }; put(w.S, 'nba', on(32)); await w.open(t, { stat: 'pts', part: 'q3', line: 29.5 }); const a = w.S.sxLvK(), s = w.S.sxTn(); put(w.S, 'nba', on(34), S0(w)); return [a === w.S.sxLvK() && s !== w.S.sxTn(), [a, w.S.sxLvK()]]; });
+
   done();
 })();
 function S0(w) { return (+w.S.cur.boxAt || Date.now()) + 1000; }
