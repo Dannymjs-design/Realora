@@ -45,6 +45,11 @@ const cell = (x, id, l) => { const r = x.st.playerBoxScores.find(b => String(b.p
     const w = await world({ names: N }), x = at('nba', L3); put(w.S, 'nba', x); await w.open(P, { stat: 'reb', pg: 'r' }); const a = w.S.lapPgTn(w.S.view.sx), go = s => { put(w.S, 'nba', { ...x, game: { ...x.game, timeRemainingMinutes: 5, timeRemainingSeconds: s } }, S0(w)); return w.S.lapPgTn(w.S.view.sx); }; return [go(11) === a && go(9) !== a, [a, go(11), go(9)]]; });
   await T("4c the clock in the race's bar runs with the one on the drawing (.sxnc), so the two never say two moments", async () => {
     const w = await world({ names: N, src: FAST.replace('SX_WH_MS = 1200', 'SX_WH_MS = 0') }), x = at('nba', L3); put(w.S, 'nba', x); await w.open(P, { stat: 'pts', pg: 'r' }); const r = await w.till(r => /class="lapgn"/.test(r.h)), m = /so far, (<span class="sxnc">)?5:\d\d/.exec(r.h); return [!!m && !!m[1], (/<div class="lapgn">[\s\S]{0,160}/.exec(r.h) || [words(r.part('lp')).slice(0, 200)])[0]]; });
+
+  /* ---- 5 */
+  await T("5. a side's number is as old as the last whole box: after a frame of Real's socket with a man's row alone his page says 1 s, his side's still 9", async () => {
+    const w = await world({ names: [...N, 'boxFromPage', 'wsHeard', 'agSay'] }), x = at('nba', L3), t0 = Date.now(); x.st.playerBoxScores.forEach(r => { r.id = r.playerId; delete r.onCourtAt; }); put(w.S, 'nba', x, t0 - 20000); w.S.boxFromPage(G.nba.id, 'nba', x.st, t0 - 9000); await w.open(side('nba'), { stat: 'reb' }); w.S.wsHeard({ playerBoxScores: [JSON.parse(J(x.st.playerBoxScores[0]))] }, t0 - 1000);
+    const a = w.S.agSay('nw', t0); w.S.view.sx = { ...w.S.sxBlank(), mode: 'p', sel: P, stat: 'reb', back: {} }; const b = w.S.agSay('nw', t0); return [/^9 s/.test(a && a[0]) && /^1 s/.test(b && b[0]), [a, b]]; });
   done();
 })();
 function S0(w) { return (+w.S.cur.boxAt || Date.now()) + 1000; }
