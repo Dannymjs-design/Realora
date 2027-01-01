@@ -36396,7 +36396,7 @@ let trayRoot = null;
     const P = Array.isArray(j) ? j : j && Array.isArray(j.plays) ? j.plays : null; if (!P || !P.length) return 0; const w = cur.watch, here = w && cur.game && isLive(cur.game);
     if (id == null) return here ? plSee(w.id, w.sport, plList(P.filter(p => p && String(p.gameId) === String(w.id) && p.sport === w.sport), w.sport), 'page', at) : 0;
     const g = !Array.isArray(j) && j.game && typeof j.game === 'object' ? j.game : null; if (g ? !isLive(g) : !(here && String(w.id) === String(id) && w.sport === sport)) return 0;
-    const n = plSee(id, sport, plList(P, sport), 'page', at); plTly.page += n; if (sport === 'soccer' && g) try { sgHear(id, P, true, at); } catch { /* only listening */ } return n;
+    const n = plSee(id, sport, plList(P, sport), 'page', at); plTly.page += n; if (g) try { if (sport === 'soccer') sgHear(id, P, true, at); else if (pvFam(sport) === 'grid') grHear(id, sport, P, at); } catch { /* only listening */ } return n;
   }
   function playsPath(path, b) { const m = /^\/games\/(\d+)\/sport\/([a-z]+)\/(?:feed|plays)\b/.exec(String(path || '')); if (m && b) playsPage(m[1], m[2], b); }
   /* Real's own page asked to start its live box (realTabsKit), once for each time Real's page is there: only a game in play that is the page's own, the tab in front, Real signed in, never a fight, a match or a tournament (what they show comes another way), ⚙ "Start Real's live box by itself" on.
@@ -36451,7 +36451,7 @@ let trayRoot = null;
    * goal in them is the score until Real's own has it: the projection moves at once, the side's number says "0 goals +1 · updating" (sxTonight: in no count, no line won or lost by it), and the scorer's too (pv*, whose box comes later here than anywhere: PV_LACK_SOC).
    * It settles nothing: no line of that match is told of meanwhile (svTick), no reading of it begins (svrTick), a match that is over is Real's own score alone. Taken back in the plays (a review), it is gone with the next read; never confirmed, after SG_UP.
    * Its reads: GET of that one match's /feed (3 KB), through the panel's pool, by the tab that holds the box's lease, play on, the panel open and the tab in front; where Real's socket brings its box at a steady pace, and in another tab, three times as seldom; SG_N a match; a failure rests it half a minute, then a minute and two; a kind Real holds is waited out. Tab memory: nothing stored, sent or graded. */
-  const SG_MS = 6e3, SG_SLOW = 18e3, SG_UP = 40e3 /* (1.107.0: eleven true goals of Jan 1 2027 stood in Real's own score 0 to 24 s after they were first in its plays; one ruled out stayed in the plays for three minutes, and 2–1 stood here for 91 s of it) */, SG_NEW = 180e3, SG_N = 1500, PV_LACK_SOC = 75e3, SG = new Map(), sgIds = new Map(), sg = { k: '', at: 0, n: 0, bad: 0, rest: 0, fly: false, seen: 0, up: 0, shown: '' };
+  const SG_MS = 6e3, SG_GRID = 8e3, SG_SP = { soccer: SG_MS, nfl: SG_GRID, ncaaf: SG_GRID }, SG_SLOW = 18e3, SG_UP = 40e3 /* (1.107.0: eleven true goals of Jan 1 2027 stood in Real's own score 0 to 24 s after they were first in its plays; one ruled out stayed in the plays for three minutes, and 2–1 stood here for 91 s of it) */, SG_NEW = 180e3, SG_N = 1500, PV_LACK_SOC = 75e3, SG = new Map(), sgIds = new Map(), sg = { k: '', at: 0, n: 0, bad: 0, rest: 0, fly: false, seen: 0, up: 0, shown: '' };
   /** Real's game with the goal its plays have and its score hasn't: sgUp holds Real's own score then. */
   function sgUp(g, sport, now = Date.now(), held = false) { // (held: the game as the panel has it, whose score may be the play's; else an answer of Real's, whose score is Real's own)
     if (sport !== 'soccer' || !g || g.id == null || mmEs(g.id) /* (ESPN's own come with theirs: mmUp) */) return g; let b = g; if (g.sgUp) { b = { ...g, ...(held ? { awayTeamScore: g.sgUp[0], homeTeamScore: g.sgUp[1] } : {}) }; delete b.sgUp; }
@@ -36477,9 +36477,9 @@ let trayRoot = null;
   /** On the panel's 300 ms turn: whether the plays of the match on screen are due. */
   function sgTick(now = Date.now()) {
     try {
-      const w = cur.watch, g = cur.game; { const u = g && g.sgUp ? `${cur.key}|${g.awayTeamScore}-${g.homeTeamScore}` : ''; if (sg.shown !== u) { const was = sg.shown; sg.shown = u; if (was && was.startsWith(`${cur.key}|`)) { renderBy(); sgHook.moved(); } } } /* (Real's own score has it now: no more "updating") */ if (!w || w.sport !== 'soccer' || !g || !gmSeen() || document.hidden || mmEs(w.id) || !boxFastPlay(g, 'soccer')) return; if (sg.k !== cur.key) Object.assign(sg, { k: cur.key, at: 0, n: 0, bad: 0, rest: 0 }); if (sg.fly || sg.n >= SG_N || now < sg.rest) return;
-      if (now - sg.at < (lpWs(cur.key, now) || !lpLeaseOk(now) ? SG_SLOW : SG_MS) || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || patBusy('/games/#/sport/soccer/feed', now)) return;
-      sg.fly = true; sg.at = now; sg.n++; const key = cur.key; realGetRaw(`/games/${w.id}/sport/soccer/feed?version=2&view=recent&viewFrame=default`, { noHold: true }).then(j => { if (j && Array.isArray(j.plays)) { sg.bad = 0; sg.seen++; } else throw new Error('no plays'); }).catch(() => { if (sg.k === key) { sg.bad++; sg.rest = Date.now() + 30e3 * Math.min(4, 2 ** (sg.bad - 1)); } }).finally(() => { sg.fly = false; }); // (what it says is heard at the one door of every read, playsPath)
+      const w = cur.watch, g = cur.game; { const u = g && g.sgUp ? `${cur.key}|${g.awayTeamScore}-${g.homeTeamScore}` : ''; if (sg.shown !== u) { const was = sg.shown; sg.shown = u; if (was && was.startsWith(`${cur.key}|`)) { renderBy(); sgHook.moved(); } } } /* (Real's own score has it now: no more "updating") */ if (!w || !SG_SP[w.sport] || !g || !gmSeen() || document.hidden || mmEs(w.id) || !boxFastPlay(g, w.sport)) return; if (sg.k !== cur.key) Object.assign(sg, { k: cur.key, at: 0, n: 0, bad: 0, rest: 0 }); if (sg.fly || sg.n >= SG_N || now < sg.rest) return;
+      if (now - sg.at < (lpWs(cur.key, now) || !lpLeaseOk(now) ? SG_SLOW : SG_SP[w.sport]) || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || patBusy(`/games/#/sport/${w.sport}/feed`, now)) return;
+      sg.fly = true; sg.at = now; sg.n++; const key = cur.key; realGetRaw(`/games/${w.id}/sport/${w.sport}/feed?version=2&view=recent&viewFrame=default`, { noHold: true }).then(j => { if (j && Array.isArray(j.plays)) { sg.bad = 0; sg.seen++; } else throw new Error('no plays'); }).catch(() => { if (sg.k === key) { sg.bad++; sg.rest = Date.now() + 30e3 * Math.min(4, 2 ** (sg.bad - 1)); } }).finally(() => { sg.fly = false; }); // (what it says is heard at the one door of every read, playsPath)
     } catch { /* the box and the score have it in a moment */ }
   }
   /* ---- 1.106.1 — soccer: a goal as soon as Real's own plays have it (end) */
@@ -36491,6 +36491,14 @@ let trayRoot = null;
   const PV_MT = { hoops: { 26: ['20', '19'], 27: ['21', '22'] }, grid: { 44: ['34', '33'] }, nhl: { 34: ['24', '25'] } }, pvFam = sp => (HOOPS.has(sp) ? 'hoops' : sp === 'nfl' || sp === 'ncaaf' ? 'grid' : sp);
   const PV = { key: '', sig: '', from: 0, off: new Map(), box: new Map(), no: new Map(), at: 0, last: null, memo: null, t: 0, n: 0, back: 0 }; let plVer = 0;
   const pvReset = () => { if (PV.key !== cur.key) { PV.key = cur.key; PV.from = PV.at = PV.t = 0; PV.off.clear(); PV.box.clear(); PV.no.clear(); PV.last = PV.memo = null; PV.sig = ''; } };
+  /* 1.107.1 — football's plays are read the same way (sgTick, every SG_GRID, 10 KB). On a college game of Jan 1 2027 a man's count stood in Real's box 59 s after it was first heard in the plays, 87 for one in ten and 118 at worst, and the page said "2 s ago" by that box: pv* lays it over, "+4 · updating". Checked on that game's recorded answers:
+   * of the counts shown 49 in 52 came into the box as they stood; the others were a catch and a throw Real's plays took back after 14 to 21 s. PV_LACK_GRID: how long the box is waited for. A tackle is told whole by the play and halved by the box: none of those (PV_GRID_NO); nor a college passer's runs, whose sacks are in the box's count of them and in no play's.
+   * A play that isn't there any more, with fewer than four newer ones in the answer (one goes by itself behind five), was taken back: its counts with it. */
+  const PV_LACK_GRID = 150e3, PV_GRID_NO = new Set(['125', '126', '127', '129', '131']), GR = new Map();
+  function grHear(gid, sport, list, now = Date.now()) {
+    gid = String(gid); const L = (list || []).filter(p => p && p.id != null && !p.deletedAt).map(p => [String(p.id), plMs(p.realCreatedAt) || plMs(p.createdAt)]).filter(x => x[1] > 0); if (L.length < 4) return; const was = GR.get(gid), ids = new Set(L.map(x => x[0]));
+    if (was) { const gone = was.filter(([id, t]) => !ids.has(id) && L.filter(x => x[1] > t).length < 4); if (gone.length) plSee(gid, sport, gone.map(([id, t]) => ({ id, t, u: now, dl: 1, men: [] })), 'page', now); } GR.delete(gid); GR.set(gid, L); while (GR.size > 6) GR.delete(GR.keys().next().value);
+  }
   /** A box's cell as the counts it holds → [[the plays' code, how many, yards], …]: "8/15" is what went in and what was tried. */
   const pvCells = (c, MT) => { const l = String((c && c.label) ?? ''), v = plNum(c && c.value); if (!l || c.type == null || PV_NO.test(l)) return []; if (v != null) return [[String(c.type), v, PV_YD.test(l)]]; const q = MT[String(c.type)], z = q && /^(\d+)\/(\d+)$/.exec(String(c.value)); return z ? [[q[0], +z[1], false], [q[1], +z[2], false]] : []; };
   /** A box of Real's looked at once: since when each count has stood at what it says, and whose count it took back. */
@@ -36499,12 +36507,12 @@ let trayRoot = null;
   }
   /** What the plays say more than a box of the game on screen → { m: Map of player → his row with it laid in, until } | null. */
   function pvMake(B, boxAt, sp, now) {
-    const gid = cur.game.id, ice = sp === 'nhl' ? PV_LACK_ICE : sp === 'soccer' ? PV_LACK_SOC : PV_LACK, fresh = sp === 'soccer' ? 90e3 /* (1.107.0: its own, no longer the score's SG_UP: the box names a scorer some 36 s after the play) */ : PV_NEW, MT = PV_MT[pvFam(sp)] || {}, m = new Map(); let until = Infinity;
+    const gid = cur.game.id, grid = pvFam(sp) === 'grid', ice = sp === 'nhl' ? PV_LACK_ICE : sp === 'soccer' ? PV_LACK_SOC : grid ? PV_LACK_GRID : PV_LACK, fresh = sp === 'soccer' ? 90e3 /* (1.107.0: its own, no longer the score's SG_UP: the box names a scorer some 36 s after the play) */ : grid ? PV_LACK_GRID + 15e3 : PV_NEW, stood = Math.max(PV_STOOD, fresh) /* (1.107.1: a count still waited for is none that was told otherwise all along) */, MT = PV_MT[pvFam(sp)] || {}, m = new Map(); let until = Infinity;
     for (const r of B) {
-      const pid = String(pidOf(r) ?? ''), P = pid ? plOf(gid, pid, sp) : null; if (!P || !Array.isArray(r.statValues) || PV.no.get(pid) > now) continue; const more = new Map(), read = boxRowAt.get(r) || boxAt; let back = false;
+      const pid = String(pidOf(r) ?? ''), P = pid ? plOf(gid, pid, sp) : null; if (!P || !Array.isArray(r.statValues) || PV.no.get(pid) > now) continue; const more = new Map(), read = boxRowAt.get(r) || boxAt, runs = sp === 'ncaaf' && r.statValues.some(c => String(c && c.type) === '44'); let back = false;
       for (const c of r.statValues) for (const [x, has, yd] of pvCells(c, MT)) {
-        const n = P.c[x]; if (n == null || back) continue; const k = `${pid}|${x}`, b = PV.box.get(k), at = P.at[x];
-        if (b && now - at >= PV_STOOD && now - b.t >= PV_STOOD) PV.off.set(k, n - has); const want = n - (PV.off.get(k) || 0); if (!(want > has) || at <= PV.from || now - at > fresh || (!yd && want - has > PV_BIG)) continue;
+        const n = P.c[x]; if (n == null || back || (grid && (PV_GRID_NO.has(x) || (runs && /^(?:1|60|61)$/.test(x))))) continue; const k = `${pid}|${x}`, b = PV.box.get(k), at = P.at[x];
+        if (b && now - at >= stood && now - b.t >= stood) PV.off.set(k, n - has); const want = n - (PV.off.get(k) || 0); if (!(want > has) || at <= PV.from || now - at > fresh || (!yd && want - has > PV_BIG)) continue;
         if (read - at > ice) { PV.no.set(pid, now + SBY_BACK); PV.back++; back = true; continue; } more.set(x, want); until = Math.min(until, at + fresh);
       }
       if (back || !more.size) continue; let made = 0; const hoop = HOOPS.has(sp), old = x => { for (const c of r.statValues) for (const y of pvCells(c, MT)) if (y[0] === x) return y[1]; return 0; };
