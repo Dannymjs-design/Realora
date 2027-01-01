@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.105.0
+// @version      1.106.0
 // @description  Stats for every game, team and player on realapp.com, every sport: hit rates against your line, live numbers, projections, tonight's lines. Save a line and Claude reads its game once as it starts, without any odds, for that player's numbers and the game's. Keeps your saved lines and their record.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUkU8dRi/MnWcYpWsdPi/FZmv4jUbkgTr1NivBMiO3+/v4mV8RVlPkxZtE6cttCfOQAAAAdTLq82f8gUL4+d+BVhN4gT73I2PVXmPxDbs1WlftVlvtrmuvk6vgcSrkkVcIpXMlVk/mnx/kbSbYcS7pPjPJNivFSl/nS4focS7geTrwdTLsbSrkiS7kjU74gUb6POtQUAAAAMHRSTlMeKUiQVM8WaJj+//7+////AP7//v////+3/0ho//+yrMwv/xJhrcgR/y1DnM8PL2jUlZ8iAAABhklEQVR42u2X626CQBBGx1tb5GprCwKiCN6tvv/bFQR2R+m67o4/GtOzMfKFmROWEMKAx1lHwcCSMgiiNWoCdhQG1t0EYUuQKrSfFemlILSUCbEgsjSIuECrvzaA3vXzXRSC1NImPQtW+oKgFHQMAp1CsKQIlh6sDRId6ItPxv7wjB+La/pwYwebYc1GXPMGK/HJIUNcswKDJjD+BSoCq3kqrgSua7iCHxeUmT0V/kVdIRCCBK3EeA7BuD4s/g12p8ssEVR9MMb47E6Xibe0EwOcMVqoSJLYAgfDi2SJ8dcEGtAFdo2j9jp3mr5GEL8rEl8JFqqCxaMF5C3Y9qcStt0SaPJgAX9cZempBKaNFiqSJLbAxPAiWWLAnCaY0wU9HPlrXZYaetDFcTKtaqYTWWrowrdJAsCbUfpnxbcyUATH8nN/RrmAUkC4C1CNPEfzQw9ohq6TXv+Jj32vo9GX8srx4LkbKbO7HH1f9mrt+6w1fG+T+9uT7S/Tu+dleXKQNx+SPENNPw+k0QUjIMXBAAAAAElFTkSuQmCC
 // @homepageURL  https://github.com/Dannymjs-design/Realora
@@ -62,7 +62,7 @@
     'claude-fable-5-2': { inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, autoModel: true, rail: true, edgeLines: true, edgeSaved: true, edgeChanges: true, edgeFeed: true, edgeBoard: true, boardK: true, boardB: true, boardC: true, themes: true, insights: true, svRead: true, dayNotes: true, realBoxSelf: true, preload: true, onStats: true, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, autoModel: true, rail: true, edgeLines: true, edgeSaved: true, edgeChanges: true, edgeFeed: true, edgeBoard: true, boardK: true, boardB: true, boardC: true, themes: true, insights: true, svRead: true, dayNotes: true, realBoxSelf: true, preload: true, onStats: true, diagAuto: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -97,7 +97,7 @@
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
    * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
    * taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto', 'alerts', 'second', 'totalsHigh', 'phone', 'saver', 'autoModel', 'rail', 'insights', 'dayNotes', 'preload']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto', 'alerts', 'second', 'totalsHigh', 'phone', 'saver', 'autoModel', 'rail', 'insights', 'dayNotes', 'preload', 'diagAuto']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -410,7 +410,7 @@
    *  marks keep the higher, and nothing from before the last Clear (in any tab) comes back. */
   function diagMergeIn() {
     try {
-      const st = gv('diag', null); if (!st || !st.items) return;
+      const st = gv('diag', null); if (!st || !st.items) { diagAge(); return; }
       const clearedAt = Math.max(+st.clearedAt || 0, +diag.clearedAt || 0);
       for (const [sig, it] of Object.entries(st.items)) {
         if (!it || (it.last || 0) <= clearedAt) continue;
@@ -425,9 +425,21 @@
         if (clearedAt && (it.first || 0) <= clearedAt) { it.first = it.last; it.n = 1; it.samples = (it.samples || []).slice(-1); delete it.sent; delete it.nSent; } // seen before the Clear and again since: counted from the Clear
         if (it.sent && it.last <= it.sent && Date.now() - it.sent > 7 * 86400000) delete diag.items[sig]; // (sent a week ago and never seen again, as at load)
       }
+      diagAge();
       const ks = Object.keys(diag.items); if (ks.length > 250) ks.sort((a, b) => diag.items[a].last - diag.items[b].last).slice(0, ks.length - 250).forEach(k => delete diag.items[k]); // (the same cap as note())
       diag.clearedAt = clearedAt; diag.since = Math.max(+diag.since || 0, +st.since || 0) || diag.since; if ((+st.lastCopy || 0) > (+diag.lastCopy || 0)) diag.lastCopy = st.lastCopy;
     } catch { /* the problem log must never cause a problem */ }
+  }
+  /* 1.106.0 — the report clears itself (the owner, Jan 1 2027: "giv eme a auto clear button for the reports feature in the page in the settings"). A switch on the 🔧 page (⚙ → Problems, `diagAuto`, off
+   * until he taps it). On: a report copied is cleared as by "Clear" (every tab's: clearedAt), and what hasn't happened for DIAG_OLD goes, copied or not. What was copied last stays in this tab, to be
+   * copied again ("Copy the last one again"): a copy that never reached anybody is not lost. Nothing else is touched: not his reported numbers (rpn), not a record. */
+  const DIAG_OLD = 3 * 86400000;
+  function diagAge(now = Date.now()) { if (settings.diagAuto !== true) return 0; let n = 0; for (const [k, it] of Object.entries(diag.items)) if (now - (it.last || 0) > DIAG_OLD) { delete diag.items[k]; n++; } return n; }
+  /** "Clear": a fresh batch, the requests counted afresh with it. */
+  function diagWipe() {
+    diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag);
+    net.pending = {}; net.pendingX = {}; net.pendingK = {}; net.pendingN = {}; net.pendingP = {}; const t0 = Date.now(); for (const k of [NET_KEY, NETP_KEY, NETX_KEY, NETK_KEY, NETN_KEY]) gs(k, { since: t0, by: {} });
+    try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ }
   }
   const diagFlush = () => { try { netFlush(); } catch { /* counted next time */ } if (diagDirty) { diagDirty = false; diagMergeIn(); gs('diag', diag); } };
   setInterval(diagFlush, 4000);
@@ -28254,12 +28266,13 @@
   function diagHtml() {
     diagMergeIn(); // (other tabs' notes too)
     const items = Object.values(diag.items).sort((a, b) => diagNew(b) - diagNew(a) || b.n - a.n || b.last - a.last), fresh = items.filter(diagNew);
-    const copied = view.diagCopied && Date.now() - view.diagCopied < 4000;
+    const copied = view.diagCopied && Date.now() - view.diagCopied < 4000, auto = settings.diagAuto === true;
     return `<div class="row"><div class="pick"><b>Problem report</b><span class="dim">${fresh.length} new · ${items.length - fresh.length} sent · since ${esc(new Date(diag.since).toLocaleDateString())}</span><button class="mxdel" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button></div>
       ${exFold('diag', 'why', `Everything that looked wrong while you used the panel is collected here on its own: errors, failed reads, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key.  The requests below are counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write.`, 'What this report is')}<!-- (1.70.10 a: a11 — the requests line leads with its verdict and counts; how they are counted moved into this fold) -->
       <div class="why">${Object.keys(netAll().by).length ? (netOk(netAll().by) ? `<b class="c-hi">${esc(netWords(netAll().by))}</b> · ` : '<b class="loss">Something else too: see the report</b> · ') : ''}<b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${(kl => (kl ? `<div class="small">Real's reads by kind: ${esc(kl)}</div>` : ''))(netKindLine(netpAll().by))}</div></div>
-      ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
-      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}${settings.keepAnswers === true || raChunks().length ? `<button class="btn" data-act="raFile" title="What Real answered the panel's reads of the games you opened (game data only — never a key, your sign-in, Real's chat or a price), a file in your downloads for Claude Code to replay">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>` : ''}<span class="sp"></span><button class="btn" data-act="closeDiag">Done</button></div>${rpnDiag()}`;
+      <label class="chk dgau"><input type="checkbox" data-set="diagAuto" ${auto ? 'checked' : ''}> Auto-clear<small class="dim" style="display:block;padding:0;line-height:17px">${auto ? 'It empties once you copy it, and drops what hasn\'t happened for 3 days.' : 'After you copy it, and what hasn\'t happened for 3 days.'}</small></label>
+      ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet. Keep using it.</div>'}
+      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? (auto && !items.length ? 'Copied and cleared ✓' : 'Copied ✓') : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${auto && view.diagLast && !copied ? '<button class="btn" data-act="diagAgain" title="The report you copied last, before it was cleared">Copy the last one again</button>' : ''}${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}${settings.keepAnswers === true || raChunks().length ? `<button class="btn" data-act="raFile" title="What Real answered the panel's reads of the games you opened (game data only — never a key, your sign-in, Real's chat or a price), a file in your downloads for Claude Code to replay">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>` : ''}<span class="sp"></span><button class="btn" data-act="closeDiag">Done</button></div>${rpnDiag()}`;
   }
   /** (1.28) ⚙'s working line while a reading is made: its step, that it carries on, and Cancel. */
   const settingsBusyHtml = () => ('');
@@ -35492,6 +35505,7 @@
   function lkRecord(B) { lkFt(B, 'closeRecord'); B.querySelector(':scope > .sec')?.classList.add('lkoff'); lkFree(B); } // (1.99.0: in its order already)
   /** 🔧: its buttons on one row, what went out on one card, a card a kind. */
   function lkDiag(B) {
+    { const ft = lkFt(B, 'closeDiag'), au = B.querySelector(':scope > .dgau'); if (ft && au) ft.after(au); } // (1.106.0: the switch right under its buttons)
     const f = lkFt(B, 'closeDiag'), r = B.querySelector(':scope > .row'), p = r && lkK(r, 'pick'), x = p && p.querySelector('.mxdel'); if (!r) return; r.classList.add('lkdg'); if (f && x) f.append(x); p.classList.add('lkoff');
     const w = [...r.children].reverse().find(e => e.matches('.why') && !e.matches('.exf')), k = w && w.querySelector('.small'); if (w) r.prepend(w); if (k) { const q = lkFb('z:diag:kinds', 'Real\'s reads by kind', [k], 'lkmore'), e = r.querySelector('.exf'); w.after(q, k); if (e) q.before(e); }
   }
@@ -35526,12 +35540,13 @@
     else if (a === 'learnFile') { if (learnerFile()) { view.learnFiled = Date.now(); render(); setTimeout(render, 4200); } else copyTxt(learnerCopyTxt(), () => { view.learnFiled = Date.now(); render(); setTimeout(render, 4200); }); } // (1.58: the learner as a file; a browser that won't download gets the copy)
     else if (a === 'diag') { view.setBack = view.settings; view.settings = view.record = false; view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; if (view.setBack) { view.settings = true; view.setBack = false; } render(); }
-    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; net.pendingN = {}; net.pendingP = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETP_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); gs(NETN_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
+    else if (a === 'diagClear') { diagWipe(); view.diagLast = null; render(); }
+    else if (a === 'diagAgain') copyTxt(String(view.diagLast || ''), () => { view.diagCopied = Date.now(); render(); setTimeout(render, 4200); }); // (1.106.0)
     else if (a === 'raFile') { const n = raFile(); view.raMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n} answers` : n < 0 ? 'Could not save' : 'Nothing kept yet' }; render(); setTimeout(render, 6200); } // (1.64.2: Real's answers for a replay)
     else if (a === 'wlFile') { const n = wlFile(); view.wlMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n} game${n === 1 ? '' : 's'}` : n < 0 ? 'Copied ✓' : 'Nothing kept yet' }; render(); setTimeout(render, 6200); } // (1.63.9: the watch log)
     else if (/^rpn/.test(a)) rpnAct(a, t);
     else if (a === 'diagCopy') {
-      const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
+      const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; if (settings.diagAuto === true) { view.diagLast = txt; diagWipe(); } /* (1.106.0) */ gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
       const fallback = () => { try { GM_setClipboard(txt, 'text'); done(); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } finally { ta.remove(); } } };
       try { navigator.clipboard.writeText(txt).then(done, fallback); } catch { fallback(); }
     }
@@ -35547,6 +35562,7 @@
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
+    if (k === 'diagAuto') { if (diagAge()) gs('diag', diag); render(); } // (1.106.0)
     if (k === 'rail') { icOff = false; icLost = []; icLook(); }
     if (k === 'dayNotes' || k === 'alerts') dnSoon(500); // (1.84.13)
     if (k === 'edgeSaved') { kptTurn(); render(); }

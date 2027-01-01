@@ -41,6 +41,7 @@ V('folded', 'set', 'The panel folded to its head.', true);
 V('settings', 'set', '⚙ Settings.', true);
 V('record', 'set', '📈 The record (the learner, spend, storage).', true);
 V('problem-log', 'set', '🔧 The problem log.', true);
+V('problem-log-auto', 'set', '(1.106.0) 🔧 with "Clear it by itself" on, after a copy.', true);
 // (1.70.12 (s)) the live projection's stability layer — the badge's reads every 1.5 s here instead of 30 s (SLD_READ)
 // (1.71.0) the stat explorer (🔍): three deep games (fixtures.js's deep: true — each side's whole season, game by game)
 V('read-saved', 'rd', '(1.99.0) The Saved list, its games on and read by Claude.', true);
@@ -1238,6 +1239,7 @@ async function setScenario(B, device) {
     await H.click(S.page, '[data-act="nvSet"]'); await H.sleep(700); await capture(S, 'settings');
     await H.click(S.page, '[data-act="record"]'); await H.sleep(700); await capture(S, 'record'); await H.click(S.page, '[data-act="closeRecord"]'); await H.sleep(400);
     await H.click(S.page, '[data-act="diag"]'); await H.sleep(700); await capture(S, 'problem-log');
+    await H.click(S.page, '[data-set="diagAuto"]'); await H.sleep(400); await H.click(S.page, '[data-act="diagCopy"]'); await H.sleep(4600); await capture(S, 'problem-log-auto');
   } finally { await S.close(); }
 }
 /** (1.99.0) A saved line's game read as the panel opens while it is on, and the pages its numbers stand on; a game's own page before the start and in play. */
