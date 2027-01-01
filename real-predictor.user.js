@@ -48800,8 +48800,8 @@ Answer with the JSON object described by the response format.`;
   const lapN = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i + 1));
   /** The player's own row of a game as Real's log has it (the page's own rows leave its sets, rounds and day out) | null. */
   const lapRaw = (sel, g) => { const sp = sel.sp, id = String(sel.id); for (const p of sp === 'ufc' ? [sxPathUfc(id)] : [...new Set([g.sea, sel.season, sxSeaOf(sp)])].filter(Boolean).map(y => sxPathLog(sp, id, y))) { const L = sxHeld(p), r = L && L.g.find(x => String(x.gid) === String(g.gid)); if (r) return r; } return null; };
-  /** An answer, or that there is none to be had just now (a failure, or nobody to ask): what the row itself says stands then | undefined: to be read. */
-  const lapHeld = p => sxHeld(p) ?? (sxState(p) === 'err' || (p.startsWith('s3|golf') && s3Off('golf')) ? { none: 1 } : undefined);
+  /** An answer, or that there is none to be had just now (a failure, or nobody to ask): where the row itself tells the number by the set or the round (own), that stands then | undefined: to be read. */
+  const lapHeld = (p, own) => sxHeld(p) ?? (!own ? undefined : sxState(p) === 'err' || (p.startsWith('s3|golf') && s3Off('golf')) ? { none: 1 } : undefined);
   /* baseball */
   /** Whose half of an inning a number falls in → 0 the top, 1 the bottom, -1 both (two sides together; hits, runs and errors). What a side strikes out it does in the field. */
   const lapTurn = (sel, s, lens, pit, home) => (!sxTeamSel(sel) ? +(pit ? !home : !!home) : lens === 'game' || s.key === 'hre' ? -1 : +(((s.key === 'k') !== (lens === 'against')) ? !home : !!home));
@@ -48850,7 +48850,7 @@ Answer with the JSON object described by the response format.`;
   function lapTen(sel, q, g, s) {
     const r = lapRaw(sel, g), id = String(sel.id), k = s.key, part = /^s(\d)$/.exec(q.part || ''), sets = r && Array.isArray(r.sets) && r.sets.length ? r.sets : null, F = +g.v; if (!sets) return 'no'; const won = r.sw || sets.map(x => +(x[0] > x[1]));
     if (k === 'tg') { const P = [[0, 0]]; let v = 0; sets.forEach((S, i) => lapPut(P, i + 1, (v += S[0] + S[1]))); return lapMake({ P, E: sets.length, hi: sets.length, cuts: lapN(sets.length, i => [i, `Set ${i}`]), by: 'set' }, F); }
-    const byS = LAP_TSET[k], f = byS ? { none: 1 } : lapHeld(s3Path('tennis', g.gid, k)); if (f === undefined) return 'un'; const z = (f.none ? null : lapTenP(f, id, k, sets, won)) || (byS || /^(?:gw|gmar)$/.test(k) ? lapTenS(k, sets, won) : null); if (z && byS) delete z.kn; /* (sets and tiebreaks come as a set ends: in between nothing of them is unknown, and the row has them) */ if (!z) return 'no'; const n = part && +part[1], a = n ? (n > 1 ? z.cu[n - 2] : 0) : null; if (n && z.cu[n - 1] == null) return 'no';
+    const byS = LAP_TSET[k], f = byS ? { none: 1 } : lapHeld(s3Path('tennis', g.gid, k), /^(?:gw|gmar)$/.test(k)); if (f === undefined) return 'un'; const z = (f.none ? null : lapTenP(f, id, k, sets, won)) || (byS || /^(?:gw|gmar)$/.test(k) ? lapTenS(k, sets, won) : null); if (z && byS) delete z.kn; /* (sets and tiebreaks come as a set ends: in between nothing of them is unknown, and the row has them) */ if (!z) return 'no'; const n = part && +part[1], a = n ? (n > 1 ? z.cu[n - 2] : 0) : null; if (n && z.cu[n - 1] == null) return 'no';
     const m = lapMake(z, F, a, n ? z.cu[n - 1] : null); return m === 'no' ? m : { ...m, ...lapTenHi(m.E) };
   }
   /* golf */
@@ -48859,7 +48859,7 @@ Answer with the JSON object described by the response format.`;
   const LAP_GF = { tp: d => d, st: (d, n) => n, bird: d => +(d === -1), eag: d => +(d <= -2), par: d => +(d === 0), bog: d => +(d === 1), dbl: d => +(d === 2), bob: d => +(d < 0), bow: d => +(d > 0) };
   const lapGfCut = part => (part ? { hi: 18, cuts: [[9, '9'], [18, '18']] } : { hi: 72, cuts: lapN(4, i => [18 * i, `R${i}`]) });
   function lapGf(sel, q, g, s) {
-    const r = lapRaw(sel, g), k = s.key, f0 = LAP_GF[k], n = +((/^r(\d)$/.exec(q.part || '') || [])[1] || 0), a = n ? 18 * (n - 1) : null, b = n ? 18 * n : null, F = +g.v; if (!r || !f0) return 'no'; const f = s3Held(sel, r) || lapHeld(s3Path('golf', g.gid)), rs = r.rs || []; if (f === undefined) return 'un';
+    const r = lapRaw(sel, g), k = s.key, f0 = LAP_GF[k], n = +((/^r(\d)$/.exec(q.part || '') || [])[1] || 0), a = n ? 18 * (n - 1) : null, b = n ? 18 * n : null, F = +g.v; if (!r || !f0) return 'no'; const f = s3Held(sel, r) || lapHeld(s3Path('golf', g.gid), /^(?:tp|st)$/.test(k) && !n), rs = r.rs || []; if (f === undefined) return 'un';
     const W = !f.none && f.who[String(sel.id)] ? f.W.find(x => x.id === f.who[String(sel.id)]) : null; if (W && W.hp && W.hp.length === 18 * rs.length) { const P = [[0, 0]]; let v = 0; for (let i = 0; i < W.hp.length; i++) lapPut(P, i + 1, (v += f0(W.hp.charCodeAt(i) - 80, W.hs.charCodeAt(i) - 64))); return lapMake({ P, E: W.hp.length, ...lapGfCut(n) }, F, a, b); }
     if (!/^(?:tp|st)$/.test(k) || n || !rs.length) return 'no'; const P = [[0, 0]], kn = [0]; let v = 0; for (let i = 0; i < rs.length; i++) { const x = k === 'st' ? rs[i] : sxFn('golf', 'tp')(r, `r${i + 1}`); if (x == null) return 'no'; lapPut(P, 18 * (i + 1), (v += x)); kn.push(18 * (i + 1)); } return lapMake({ P, E: 18 * rs.length, kn, ...lapGfCut(0) }, F);
   }
@@ -48916,7 +48916,7 @@ Answer with the JSON object described by the response format.`;
         const team = sxTeamSel(sel), W = sxWhOf(sp, s, team, !team && lapPit(s, g.box || []), q.part || 'full'), fp = sxPathFeed(sp, g.gid, 'all'); if (W.src === 'box') { p = sxPathBox(sp, g.gid); if (!dry) sxBoxOf(sp, g.gid, false, deep); } else {
           const X = W.src === 'own' && !sxOwnOff ? sxWhLists(sel, [g]) : null, lg = X && X.L.find(l => String(l.sea) === String(g.sea)), O = lg && sxOwnPath(sp, String(sel.id), lg, X.cs); if (O && sxHeld(O.p) === undefined) { p = O.p; if (!dry) sxGet(p, j => sxOwnParse(j, sp, String(sel.id), O.lim), X.cs && lg.sea < X.cs ? SX_OLD : SX_TTL, { onRefused: () => { sxOwnOff = true; } }); } else if (sxHeld(fp) === undefined) { p = fp; if (!dry) sxGet(p, j => sxFeedParse(j, sp, 'all'), SX_OLD, { deep }); } else if (W.o3) { p = s3Path(sp, g.gid, W.o3.k); if (!dry) s3Ask(sel, g, deep, W.o3.k); } } }
       if (p) use.add(p);
-    }); for (const p of use) { o.n++; const t = sxState(p); if (t === 'load') o.busy++; else if (t === 'err') o.err++; } return o;
+    }); for (const p of use) { o.n++; const t = sxState(p); if (t === 'load') o.busy++; else if (t === 'err' || (K === 'golf' && s3Off(sp))) o.err++; } return o;
   }
   /* ---- tonight */
   /** Tonight's number on the same axis, from what the panel holds of the game that is on, or is just over → { gid, opp, home, clk, x: the steps that are over, v: the number there, nv: the number now where more came since (a set, a map or an inning still being played), P, E, over: 1 (the game; or a pitcher who has been taken out: gone) } | { un: 1 (not known here), rd: 1 (on its way),
