@@ -1,4 +1,4 @@
-// tools/preview/board.js — a stand-in for the owner's Edge answering POST /api/realora/board (1.96.0; the contract: tests/_board.json): the lines of three apps for the made-up
+// tools/preview/board.js — a stand-in for the owner's Edge answering POST /api/realora/board (1.97.0; the contract: tests/_board.json): the lines of three apps for the made-up
 // games, worked out here from what each made-up player usually does. No price, name or line of any app is in it.
 //  - board(G, o) → f(body, now): an answer to a question of the panel (now: its page's clock). G: () → [{ sport, a, h: the sides' keys, start, men: [{ n: his name, sd: 'a' | 'h', m: { stat: what he usually gets }, has: { stat: so far } }], tot, mar: the home side by, gone: the share of the game played }];
 //    o: { apps: 'kbc' (which have a key), age: { k, b, c } (seconds since each was read), move: { n, stat, from } (his main line at Bovada was `from` until two minutes ago), off: [name, stat] (Bovada has taken it off), dear: true (Kalshi's nearly sure ones too, over 96 cents), none: true (an Edge that hasn't got the route) };
