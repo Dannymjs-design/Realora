@@ -34,7 +34,7 @@ function mkBody() {
 }
 const mkUi = () => { const st = () => ({ display: 'none' }); return { head: { innerHTML: '', querySelector: () => null }, body: mkBody(), gl: { style: st() }, wbar: { style: st() }, sxBar: { style: st() }, sxIn: { value: '' }, find: null }; };
 const has = n => { const b = n.replace(/^~/, '').split('(')[0]; return /[({]/.test(n) || new RegExp(`\\n  (?:const|let|function|async function) (?:[^\\n]*?[ ,])?${b}\\b`).test(SRC); };
-const NAMES = ['view', 'cur', 'render', 'wrappedFetch', 'canRead', 'sxStart', 'sxGo', 'sxAct', 'sxBlank', 'sxSearch', 'sxQuick', 'sxEnt', 'sxResolve', 'sxSearchHtml', 'sxModel', 'sxAns', 'sxHeadHtml', 'sxNextCur', 'sxSpOrder', 'sxWhy', 'sxMem', 'sxErr', '~sxSearchOff', 'sxRoster', 'sxSpOrder', 'sxAgain', 'pickSrc', 'store', 'sxInput',
+const NAMES = ['view', 'cur', 'render', 'wrappedFetch', 'canRead', 'sxStart', 'sxGo', 'sxAct', 'sxBlank', 'sxSearch', 'sxQuick', 'sxEnt', 'sxResolve', 'sxSearchHtml', 'sxModel', 'sxAns', 'sxHeadHtml', 'sxNextCur', 'sxSpOrder', 'gsOk', 'sxWhy', 'sxMem', 'sxErr', '~sxSearchOff', 'sxRoster', 'sxSpOrder', 'sxAgain', 'pickSrc', 'store', 'sxInput',
   'setUi(v) { ui = v; }', 'off(v) { sxSearchOff = v; }', 'errAt(p, t) { sxErr.set(p, t); }', 'noSign() { appHeaders = null; }'].filter(n => n !== 'store' && has(n));
 /** A tab: the script, signed in (unless o.out), on the game (o.game) with a reading (o.rec) and nothing gathered in it — as after a reload. */
 async function tab(o = {}) {
@@ -146,7 +146,7 @@ const card = (rec, i, o = {}) => { const t = rec.pred.player_props[i]; return { 
   {
     const w = await tab({ real: none }), day = w.S.pickSrc(0)[0]; w.act('sxOpen'); await w.type('ab'); const chips = h => [...h.matchAll(/data-act="sxSp" data-v="(\w+)"/g)].map(m => m[1]), A = w.S.sxSpOrder();
     T('69a every sport the panel knows is asked by the search of all of Real, the game\'s first (1.81.0: no row of sport chips — "golf brandt" is typed, or the sports not asked yet are tapped)', () => [A.length === 13 && A[0] === 'nba' && !chips(w.ui.body.innerHTML).length && ['mlb', 'wnba', 'ncaabb', 'tennis', 'golf', 'ufc', 'soccer'].every(s => A.includes(s)), A]);
-    w.store[`slate:mlb:${day}`] = { games: [{ start: Date.now() }], at: Date.now() }; const O = w.S.sxSpOrder(); T('69b a sport with games today comes ahead of those without', () => [O[0] === 'nba' && O[1] === 'mlb' && O.length === 13, O]);
+    w.S.gsOk(`slate:mlb:${day}`, { games: [{ start: Date.now() }], at: Date.now() }); /* (1.109.0: kept as the panel keeps it: the order is looked at anew after every list kept, else once a minute) */ const O = w.S.sxSpOrder(); T('69b a sport with games today comes ahead of those without', () => [O[0] === 'nba' && O[1] === 'mlb' && O.length === 13, O]);
   }
 
   /* ======== #20 — dots, apostrophes, cities */
