@@ -206,6 +206,42 @@ V('sx-pics-tennis-serve', 'sxq', '🔍 (1.77.0) The same further down: his serve
 V('sx-pics-golf', 'sxq', '🔍 (1.77.0) A golfer\'s scorecard quilt.', true);
 V('sx-pics-golf-rounds', 'sxq', '🔍 (1.77.0) The same further down: his rounds, R1 to R4.', true);
 V('sx-pics-ufc', 'sxq', '🔍 (1.77.0) A fighter\'s fight clock.', true);
+// (1.98.0) the race: a page of its own beside Chart · Stats · Pictures. Until its engine is there, on tools/preview/race.js' stand-in: made-up games in the contract's shapes
+V('race-live', 'lap', '🔍 (1.98.0) The race of an NBA player\'s points, his game on: tonight in blue against his last games, his line, the way to it, the projection\'s finish; the answer in counts, "From here", "Games like tonight", "What\'s left".', true);
+V('race-live-down', 'lap', '🔍 (1.98.0) The same further down: the cards under the picture.', true);
+V('race-drag', 'lap', '🔍 (1.98.0) The same dragged back into the 2nd quarter: the moment\'s words, where he stood, every count as of then, and the way back to now.', true);
+V('race-game', 'lap', '🔍 (1.98.0) The same with a past game\'s line tapped: that game named under the picture.', true);
+V('race-under', 'lap', '🔍 (1.98.0) The same as an Under: counted the other way round and said as an Under.', true);
+V('race-mins', 'lap', '🔍 (1.98.0) The same by his minutes on the floor.', true);
+V('race-flag', 'lap', '🔍 (1.98.0) His assists: the projection and his own games on different sides of the line, said in amber.', true);
+V('race-done', 'lap', '🔍 (1.98.0) His rebounds after the game: how it went against the others.', true);
+V('race-no', 'lap', '🔍 (1.98.0) A number that can\'t be raced: the engine\'s sentence.', true);
+V('race-team', 'lap', '🔍 (1.98.0) An NBA side\'s total.', true);
+V('race-pre', 'lap', '🔍 (1.98.0) Before the game (a WNBA player): her usual path and what the line needs by half-time.', true);
+V('race-few', 'lap', '🔍 (1.98.0) Three games (a men\'s college player): the lines drawn, no count said.', true);
+V('race-nhl', 'lap', '🔍 (1.98.0) A skater\'s shots on goal, three periods.', true);
+V('race-nfl', 'lap', '🔍 (1.98.0) A receiver\'s yards.', true);
+V('race-mlb', 'lap', '🔍 (1.98.0) A baseball side\'s runs, inning by inning: steps in place of a clock.', true);
+V('race-golf', 'lap', '🔍 (1.98.0) A golfer\'s score to par, hole by hole: it runs downward, less is ahead.', true);
+V('race-tennis', 'lap', '🔍 (1.98.0) A tennis player\'s games, set by set.', true);
+V('race-wait', 'lap', '🔍 (1.98.0) While the games are read: the frame stands.', true);
+V('race-bad', 'lap', '🔍 (1.98.0) No answer, with Try again.', true);
+V('race-real-live', 'lapr', '🔍 (1.98.0) The race on its own engine: an NBA player whose game is on, from the made-up season\'s own plays.', true);
+V('race-real-down', 'lapr', '🔍 (1.98.0) The race on its own engine: the same further down.', true);
+V('race-real-mins', 'lapr', '🔍 (1.98.0) The race on its own engine: the same by his minutes on the floor.', true);
+V('race-real-reb', 'lapr', '🔍 (1.98.0) The race on its own engine: his rebounds.', true);
+V('race-real-no', 'lapr', '🔍 (1.98.0) The race on its own engine: a number that can\'t be raced.', true);
+V('race-real-team', 'lapr', '🔍 (1.98.0) The race on its own engine: the side\'s own points, its game on.', true);
+V('race-real-nhl', 'lapr', '🔍 (1.98.0) The race on its own engine: a skater\'s shots on goal, his game on.', true);
+V('race-real-nfl', 'lapr', '🔍 (1.98.0) The race on its own engine: a receiver\'s yards, his game on.', true);
+V('race-real-soccer', 'lapr', '🔍 (1.98.0) The race on its own engine: a forward\'s shots, his match on.', true);
+V('race-real-soccer-team', 'lapr', '🔍 (1.98.0) The race on its own engine: a soccer side\'s goals, its match on.', true);
+V('race-real-few', 'lapr', '🔍 (1.98.0) The race on its own engine: a men\'s college player.', true);
+V('race-real-mlb', 'lapr', '🔍 (1.98.0) The race on its own engine: a batter, inning by inning.', true);
+V('race-real-pitcher', 'lapr', '🔍 (1.98.0) The race on its own engine: a pitcher, inning by inning.', true);
+V('race-real-tennis', 'lapr', '🔍 (1.98.0) The race on its own engine: a tennis player, set by set.', true);
+V('race-real-golf', 'lapr', '🔍 (1.98.0) The race on its own engine: a golfer, hole by hole.', true);
+V('race-real-ufc', 'lapr', '🔍 (1.98.0) The race on its own engine: a fighter, round by round.', true);
 // (1.77.0) a side's old lines, the star, what changed for a player, the clash: a session of its own
 V('sx-lines-nba', 'sxm', '🔍 (1.77.0) An NBA side\'s totals, each game against its own line, one tapped: why it went over or under.', true);
 V('sx-lines-nfl', 'sxm', '🔍 (1.77.0) An NFL side\'s margins, each game against its own spread, one tapped.', true);
@@ -415,6 +451,7 @@ V('save-again', 'svb', '(1.83.6) The mark tapped again with another line on the 
 V('save-spread', 'svb', '(1.83.6) The box on a side\'s spread: the two sides, each with its own number.', true);
 V('save-three', 'svb', '(1.83.6) The box on a soccer win: three ways.', true);
 V('saved', 'svl', '(1.83.6) The Saved list with games on: on now, tonight, came out tonight, later, one with no game listed.', true);
+V('saved-race', 'svl', '(1.98.0) The Saved list with five lines on a game that is on: each with its small race and its words, beside Hold / Watch / Exit.', true);
 V('saved-edit', 'svl', '(1.83.6) The same with "Edit" tapped: a cross a row.', true);
 V('saved-none', 'svl', '(1.83.6) The Saved list with nothing kept.', true);
 V('saved-history', 'svl', '(Dec 27 2026) The Saved list with its History open: won, lost, push, did not play, and the count on top.', true);
@@ -429,6 +466,7 @@ V('lines-page-one', 'lin', '(1.97.0) Kalshi alone (the other two have no key at 
 V('lines-cards-pre', 'lin', '(1.97.0) The prop cards before the start, each with what an app has at its foot.', true);
 V('lines-tiles', 'lin', '(1.97.0) In play: the Spread tile and the cards with an app\'s line.', true);
 V('lines-cards', 'lin', '(1.97.0) In play: the prop cards.', true);
+V('lines-race', 'lin', '(1.98.0) The race in play: the strip stands under the number as on the chart, and nowhere else on the page.', true);
 V('lines-page-live', 'lin', '(1.97.0) A player\'s page in play, Bovada\'s line taken off for now and Chalkboard not read for a while.', true);
 V('lines-settings', 'lin', '(1.97.0) ⚙: the switch, which apps, and how they stand.', true);
 V('lines-home', 'lin', '(1.97.0) The main screen\'s rows with a line of an app under each.', true);
@@ -650,8 +688,8 @@ const past = (e, now) => [[31, 1], [12, 0], [25, 'p'], [null, 'x'], [38, 1], [27
 /** (1.83.6) The Saved list, on the made-up evening (evening.js) with one game over early, two on and one to come. */
 async function svlScenario(B, device) {
   const desk = device === 'desktop', NOW = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
-  const at = async (kept, views) => {
-    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: [...EV.lines(W).slice(0, kept ? 60 : 1), ...(kept ? past(EV.lines(W)[0], Date.parse(NOW)) : [])], ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
+  const at = async (kept, views, more = null) => {
+    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: [...EV.lines(W).slice(0, kept ? 60 : 1), ...(more ? more(EV.lines(W)) : []), ...(kept ? past(EV.lines(W)[0], Date.parse(NOW)) : [])], ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
     try {
       await S.open(fx, Date.parse(NOW) - Date.now()); await H.until(() => (desk ? S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'), e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000);
       if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the Saved list: the main screen is not whole in 40 s)'); await H.sleep(1000);
@@ -660,6 +698,7 @@ async function svlScenario(B, device) {
     } finally { await S.close(); }
   };
   await at(true, [['saved'], ['saved-history', '[data-act="sxSvH"]'], ['saved-edit', '[data-act="sxSvE"]']]); await at(false, [['saved-none']]);
+  { const LB = { pts: 'PTS', ast: 'AST' }, mk = (e, n, stat, ln, sd) => ({ ...e, at: e.at + 11 + n, sd, ln, tw: LB[stat], sw: `${sd === 'o' ? 'Over' : 'Under'} ${ln}`, rw: `${sd === 'o' ? 'Over' : 'Under'} ${ln} ${LB[stat]}`, q: { ...e.q, stat, line: ln, side: sd } }); await at(true, [['saved-race']], L => [mk(L[0], 0, 'pts', 14.5, 'o'), mk(L[1], 1, 'pts', 18.5, 'u'), mk(L[0], 2, 'ast', 3.5, 'o')]); } // (1.98.0: five lines on one game that is on)
 }
 /** (1.81.0) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
 async function edgScenario(B, device) {
@@ -675,7 +714,7 @@ async function edgScenario(B, device) {
 }
 /** (1.97.0) The lines of his apps: a made-up game with whole seasons behind it, before the start and in play, and the made-up evening; the server's answers are board.js's. */
 async function linScenario(B, device) {
-  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-cards-pre', 'lines-tiles', 'lines-cards', 'lines-page-live', 'lines-settings'];
+  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-cards-pre', 'lines-tiles', 'lines-cards', 'lines-page-live', 'lines-race', 'lines-settings'];
   if (G1.some(W)) {
     const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, edge: KEY, exSeen: { agree: Date.now() - 2 * HOUR, sx: Date.now() - 2 * HOUR } } }), sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = (await sxText()).replace(/\d+ (?:s|min)\b/g, ''); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
     let z = {}; const now = () => ({ [g.id]: z }), P = g.players.filter(p => p.teamId === g.h.id)[1], nm = p => `${p.firstName} ${p.lastName}`; const lines = o => { S.board = BD.board(BD.ofFixture([g], now), o); }, go = async sel => { await H.until(() => H.has(S.page, sel), 10000); if (!(await H.click(S.page, sel))) console.log(`   (the apps' lines: ${sel} not found)`); await H.sleep(300); await steady(); };
@@ -693,10 +732,10 @@ async function linScenario(B, device) {
         if (W('lines-page-one')) { lines({ apps: 'k', dear: true }); await H.sleep(62000); await go('[data-act="sxStat"][data-v="reb"]'); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-one', { wait: 500 }); lines({}); }
         if (W('lines-side')) { await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(500); await toSearch(S); await steady(); await pickName(S, new RegExp(g.h.name)); await H.sleep(300); await steady(); await go('[data-act="sxStat"][data-v="tot"]').catch(() => {}); await capture(S, 'lines-side', { wait: 1500 }); }
       }
-      if (['lines-tiles', 'lines-cards', 'lines-page-live'].some(W)) {
-        g.phase = 'live'; const b = FX.statsOf(g), val = (r, l) => { const v = (r.statValues || []).find(x => x.label === l); return v ? +String(v.value).split('/')[0] || 0 : 0; }; z = { gone: 0.6, score: [(b.gameBoxScore || {}).awayTeamScore || 81, (b.gameBoxScore || {}).homeTeamScore || 77], has: Object.fromEntries((b.playerBoxScores || []).map(r => { const p = g.players.find(x => x.id === r.playerId) || {}, [a, c, d] = ['pts', 'reb', 'ast'].map(l => val(r, l)); return [nm(p), { pts: a, reb: c, ast: d, pra: a + c + d, pr: a + c, pa: a + d }]; })) };
+      if (['lines-tiles', 'lines-cards', 'lines-page-live', 'lines-race'].some(W)) {
+        g.phase = 'live'; g.nowPlays = 1; const b = FX.statsOf(g), val = (r, l) => { const v = (r.statValues || []).find(x => x.label === l); return v ? +String(v.value).split('/')[0] || 0 : 0; }; z = { gone: 0.6, score: [(b.gameBoxScore || {}).awayTeamScore || 81, (b.gameBoxScore || {}).homeTeamScore || 77], has: Object.fromEntries((b.playerBoxScores || []).map(r => { const p = g.players.find(x => x.id === r.playerId) || {}, [a, c, d] = ['pts', 'reb', 'ast'].map(l => val(r, l)); return [nm(p), { pts: a, reb: c, ast: d, pra: a + c + d, pr: a + c, pa: a + d }]; })) };
         lines({ age: { c: 400 }, off: [nm(P), 'pts'] }); await S.open(g, T0 - Date.now() + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500); await unfold(S);
-        await tab(S, 'team'); await capture(S, 'lines-tiles', { wait: 2500 }); await tab(S, 'props'); await capture(S, 'lines-cards', { wait: 1500, scroll: /^▼\s*Rebounds|^Rebounds$/ }); if (W('lines-page-live')) { await card(new RegExp(nm(P))); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-live', { wait: 1500 }); }
+        await tab(S, 'team'); await capture(S, 'lines-tiles', { wait: 2500 }); await tab(S, 'props'); await capture(S, 'lines-cards', { wait: 1500, scroll: /^▼\s*Rebounds|^Rebounds$/ }); if (W('lines-page-live') || W('lines-race')) { await card(new RegExp(nm(P))); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-live', { wait: 1500 }); if (W('lines-race')) { await go('[data-act="sxPgV"][data-v="r"]'); await capture(S, 'lines-race', { wait: 1500 }); } }
       }
     } finally { await S.close(); }
   }
@@ -1185,6 +1224,63 @@ async function sxqScenario(B, device, part) {
 }
 
 /** (1.84.15) Questions in the search bar, the stand-in answering: typed, sent by Enter, on the page each opens. */
+/** (1.98.0) The race's answer block: a line that wraps into one lonely word is said (8 px of slack). */
+const lapLonely = async (S, name) => { const L = await H.inRoot(S.page, r => [...r.querySelectorAll('.lapa > *, .lapf > span')].map(e => { const g = document.createRange(); g.selectNodeContents(e); const R = [...g.getClientRects()].filter(x => x.width > 1), rows = []; for (const x of R) { const y = Math.round(x.top / 4); const o = rows.find(z => z.y === y); if (o) { o.l = Math.min(o.l, x.left); o.r = Math.max(o.r, x.right); } else rows.push({ y, l: x.left, r: x.right }); } const last = rows[rows.length - 1]; return rows.length > 1 && last.r - last.l < 0.16 * e.clientWidth ? `${rows.length} lines, the last ${Math.round(last.r - last.l)} px: "${e.textContent.slice(-40)}"` : ''; }).filter(Boolean)); if (L && L.length) console.log(`   (${name}: a lonely word — ${L.join(' | ')})`); };
+/** (1.98.0) The race's page. Its engine is put in by tools/preview/race.js (a stand-in until the real one is joined): which made-up race a page gets goes by its sport and its stat. */
+async function lapScenario(B, device, part) {
+  const RC = require('./race.js'), T = FX.TEAMS, mk = (sport, id) => FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0, deep: true }), G = { nba: mk('nba', 880901), nhl: mk('nhl', 880902), soccer: mk('soccer', 880903), nfl: mk('nfl', 880904), ncaam: mk('ncaam', 880905), wnba: mk('wnba', 880906) }, at = Date.now() - 3600e3;
+  const P = (g, pos) => { const p = g.players.find(x => x.teamId === g.h.id && x.position === pos); return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at }), X = FX.SOLO, solo = (k, n, sp = n) => ({ k, sp, id: String(X[n].id), n: X[n].n, ...(k === 't' || X[n].tid ? { key: X[n].key } : {}), ...(X[n].tid ? { tid: String(X[n].tid) } : {}), at });
+  const L = [['race-live', P(G.nba, 'F')], ['race-team', side(G.nba)], ['race-pre', P(G.wnba, 'F')], ['race-few', P(G.ncaam, 'F')], ['race-nhl', P(G.nhl, 'C')], ['race-nfl', P(G.nfl, 'WR')], ['race-mlb', solo('t', 'mlbT', 'mlb')], ['race-golf', solo('p', 'golf')], ['race-tennis', solo('p', 'tennis')], ['race-wait', side(G.soccer)], ['race-bad', solo('t', 'ufc')]], MORE = ['race-live-down', 'race-drag', 'race-game', 'race-under', 'race-mins', 'race-flag', 'race-done', 'race-no'], of = n => (n === 'race-live' ? [n, ...MORE] : [n]);
+  if (!L.some(([n]) => of(n).some(v => wanted(v, device)))) return null;
+  const S = await H.session(B, { device, games: Object.values(G), store: { settings: { ...SETTINGS, auto: false }, sxRecent: L.map(x => x[1]), exSeen: { agree: Date.now() - 2 * 3600e3 } }, speed: [RC.pair(H.loadScript().script)] }), capture0 = capture; const cap = async (S0, n, o) => { if (wanted(n, device)) await lapLonely(S0, n); return capture0(S0, n, o); };
+  const sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || '');
+  const steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 300); };
+  const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the race: ${sel} not found)`); await H.sleep(250); await steady(); return ok; };
+  const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8 : 0; }, sel || ''); await H.sleep(300); };
+  // (a finger or a mouse on the picture: from a share of it across and down to another, as real pointer events)
+  const box = () => H.inRoot(S.page, r => { const e = r.querySelector('.lapp svg'); if (!e) return null; const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; });
+  const drag = async (x0, x1, y = 0.5) => { const b = await box(); if (!b) { console.log('   (the race: no picture to drag)'); return; } const p = f => [b[0] + b[2] * f, b[1] + b[3] * y], cdp = device === 'phone' ? await (typeof S.page.context === 'function' && S.page.context().newCDPSession ? S.page.context().newCDPSession(S.page) : S.page.target().createCDPSession()) : null, tch = (type, q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q ? [{ x: Math.round(q[0]), y: Math.round(q[1]) }] : [] }), M = cdp ? { touchStart: (x, y) => tch('touchStart', [x, y]), touchMove: (x, y) => tch('touchMove', [x, y]), touchEnd: () => tch('touchEnd') } : null; /* (a phone: a real finger, so the page's own scroll has its say) */ if (M) await M.touchStart(...p(x0)); else { await S.page.mouse.move(...p(x0)); await S.page.mouse.down(); } for (let i = 1; i <= 8; i++) { if (M) await M.touchMove(...p(x0 + (x1 - x0) * i / 8)); else await S.page.mouse.move(...p(x0 + (x1 - x0) * i / 8)); await H.sleep(30); } const mid = await H.inRoot(S.page, r => [!!r.querySelector('.lapp.dr'), (r.querySelector('.lapa') || {}).innerText || '', r.querySelector('.body').scrollTop]); if (M) await M.touchEnd(); else await S.page.mouse.up(); await H.sleep(300); await steady(); const end = await H.inRoot(S.page, r => [(r.querySelector('.lapa') || {}).innerText || '', r.querySelector('.body').scrollTop]); console.log(`   (the race, dragged by a ${M ? 'finger' : 'mouse'}: while held ${mid[0] ? 'the handle follows' : 'NOTHING FOLLOWS'}, "${mid[1].split('\n')[0]}"; let go "${end[0].split('\n')[0]}"; the page's scroll ${mid[2] === end[1] ? 'stood still' : 'MOVED'})`); };
+  const tap = async (x, y) => { const b = await box(); if (!b) return; await S.page.mouse.click(b[0] + b[2] * x, b[1] + b[3] * y); await H.sleep(300); await steady(); };
+  try {
+    await S.open(G.nba, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S);
+    for (const [name, x] of L) {
+      if (!of(name).some(n => wanted(n, device))) continue;
+      await toSearch(S); await steady(); const ok = await pickName(S, new RegExp(x.n)); if (!ok) console.log(`   (the race: no recent lookup ${x.n})`); await H.sleep(300); await steady();
+      if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="r"].on'))) await go('[data-act="sxPgV"][data-v="r"]'); await top();
+      await cap(S, name, { wait: 900 });
+      if (name !== 'race-live') continue;
+      { const at = () => H.inRoot(S.page, r => { const c = r.querySelector('.lpnd'), g = r.querySelector('.lpn'); return c ? [c.getAttribute('cx'), c.getAttribute('cy'), g && g.getAnimations ? g.getAnimations().length : -1, r.querySelector('.body').scrollTop, (r.querySelector('[data-lk="pic"]') || {}).offsetTop] : null; }), a = await at(); await S.page.evaluate(() => window.__lapTick && window.__lapTick()); let b = a, an = 0; for (let i = 0; i < 40; i++) { await H.sleep(25); const c = await at(); if (c) { an = Math.max(an, c[2]); b = c; } if (c && (c[0] !== a[0] || c[1] !== a[1]) && an > 0) break; } console.log(`   (the race, a live update: the blue end went from ${a && a.slice(0, 2)} to ${b && b.slice(0, 2)}, ${an > 0 ? 'eased (an animation on it)' : 'NOT EASED'}; the page ${a && b && a[3] === b[3] && a[4] === b[4] ? 'stood still' : 'MOVED'})`); }
+      if (wanted('race-live-down', device)) { await top('[data-lk="fh"]'); await cap(S, 'race-live-down', { wait: 600 }); await top(); }
+      if (wanted('race-drag', device)) { await top('[data-sxp="lp"]'); await drag(0.58, 0.36); await cap(S, 'race-drag', { wait: 600 }); await go('[data-act="sxLapNow"]'); }
+      if (wanted('race-game', device)) { await top('[data-sxp="lp"]'); await tap(0.8, 0.3); await cap(S, 'race-game', { wait: 600 }); await go('.lapcx'); await top(); }
+      if (wanted('race-under', device)) { await go('[data-act="sxSide"][data-v="u"]'); await top(); await cap(S, 'race-under', { wait: 600 }); await go('[data-act="sxSide"][data-v="o"]'); }
+      if (wanted('race-mins', device)) { await go('[data-act="sxLapAx"][data-v="m"]'); await top(); await cap(S, 'race-mins', { wait: 600 }); await go('[data-act="sxLapAx"][data-v=""]'); }
+      for (const [v, st] of [['race-flag', 'ast'], ['race-done', 'reb'], ['race-no', 'min']]) if (wanted(v, device)) { if (await go(`[data-act="sxStat"][data-v="${st}"]`)) { if (v === 'race-flag') for (let i = 0; i < 3; i++) await go('[aria-label="Raise the line"]'); /* (a line his games fall short of, under the projection's finish) */ await top(); await cap(S, v, { wait: 600 }); } }
+    }
+  } finally { await S.close(); }
+  return S;
+}
+/** (1.98.0) The race on its own engine, made-up games in Real's shapes: the NBA, NHL, NFL and soccer games are on (the NBA's with its plays, as sxnowScenario has it), the others are before their game. It says what the strip and the mark at the picture's edge each say (one number), and a lonely word in the answer. */
+const LAPR = [['race-real-live', 'p', 'pts'], ['race-real-down', 'p', 'pts'], ['race-real-mins', 'p', 'pts'], ['race-real-reb', 'p', 'reb'], ['race-real-no', 'p', 'min'], ['race-real-team', 't', null], ['race-real-nhl', 'c', 'sog'], ['race-real-nfl', 'w', 'reyds'], ['race-real-soccer', 'f', 'sh'], ['race-real-soccer-team', 's', null], ['race-real-few', 'u', 'pts'], ['race-real-mlb', 'b', null], ['race-real-pitcher', 'k', null], ['race-real-tennis', 'n', null], ['race-real-golf', 'g', null], ['race-real-ufc', 'x', null]];
+async function laprScenario(B, device) {
+  const T = FX.TEAMS, live = (sport, id, m, o = {}) => { const g = FX.makeGame({ sport, id, away: T[sport][0], home: T[sport][1], T0: Math.round(Date.now() / MIN) * MIN - m * MIN, deep: true, ...o }); g.phase = 'live'; return g; }, nba = live('nba', 880931, 85), nhl = live('nhl', 880932, 70), nfl = live('nfl', 880933, 100), soc = live('soccer', 880934, 36, { live: { period: 1, min: 36, sec: 0, a: 1, h: 0 } }), col = FX.makeGame({ sport: 'ncaam', id: 880935, away: T.ncaam[0], home: T.ncaam[1], T0, deep: true }), at = Date.now() - 3600e3; nba.nowPlays = 1;
+  const P = (g, pos) => { const p = g.players.find(x => x.teamId === g.h.id && x.position === pos); return { k: 'p', sp: g.sport, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.h.key, tid: String(g.h.id), at }; }, side = g => ({ k: 't', sp: g.sport, id: String(g.h.id), n: g.h.name, key: g.h.key, tid: String(g.h.id), at }), X = FX.SOLO, solo = (k, n, sp = n) => ({ k, sp, id: String(X[n].id), n: X[n].n, ...(k === 't' || X[n].tid ? { key: X[n].key } : {}), ...(X[n].tid ? { tid: String(X[n].tid) } : {}), at });
+  const who = { p: P(nba, 'G'), t: side(nba), c: P(nhl, 'C'), w: P(nfl, 'WR'), f: P(soc, 'F'), s: side(soc), u: P(col, 'F'), b: solo('p', 'mlb'), k: solo('p', 'mlbP', 'mlb'), n: solo('p', 'tennis'), g: solo('p', 'golf'), x: solo('t', 'ufc') }, w = n => wanted(n, device); if (!LAPR.some(v => w(v[0]))) return null;
+  const S = await H.session(B, { device, games: [nba, nhl, nfl, soc, col], store: { settings: { ...SETTINGS, auto: false }, sxRecent: Object.values(who).slice(0, 12), exSeen: { agree: at, sx: at } } });
+  const sxText = () => H.inRoot(S.page, r => ((r.querySelector('[data-sxp="lp"]') || r.querySelector('[data-view="sx"]') || {}).innerText || '').replace(/\d+ s ago/g, '')), steady = async (ms = 40000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await sxText(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500 && !/Working it out|are being read|Reading (?:his|her|its)/.test(t); }, ms, 300).catch(() => {}); };
+  const go = async sel => { const ok = await H.click(S.page, sel); if (!ok) console.log(`   (the race, real: ${sel} not found)`); await H.sleep(250); await steady(); return ok; }, open = async x => { await toSearch(S); await steady(8000); if (!(await pickName(S, new RegExp(x.k === 't' && x.key && !FX.SOLO[x.sp] ? `^\\W*${x.key}\\b|${x.n}` : x.n)))) console.log(`   (the race, real: nobody found for ${x.n})`); await H.sleep(300); await steady(8000); if (!(await H.has(S.page, '[data-act="sxPgV"][data-v="r"].on'))) await go('[data-act="sxPgV"][data-v="r"]'); };
+  const top = async sel => { await H.inRoot(S.page, (r, sel) => { const b = r.querySelector('.body'), e = sel && r.querySelector(sel); b.scrollTop = e ? e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8 : 0; }, sel || ''); await H.sleep(300); };
+  const one = async n => { const x = await H.inRoot(S.page, r => [((r.querySelector('[data-sxp="pj"]') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 80), [...r.querySelectorAll('.lapp text.t.bb:not(.lpnt):not(.m)')].map(e => e.textContent).join(' '), ((r.querySelector('.sxwn') || {}).innerText || '').replace(/\s+/g, ' '), ((r.querySelector('.lapa') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 170)]); console.log(`   (${n}: the strip "${x[0]}" · the mark "${x[1]}" · the head "${x[2]}" · "${x[3]}")`); await lapLonely(S, n); };
+  try {
+    await S.open(nhl, 0); await H.until(() => H.has(S.page, '[data-act="sxOpen"]'), 30000); await H.sleep(1200); await unfold(S); let on = '';
+    for (const [name, k, st] of LAPR) {
+      if (!w(name)) continue; if (on !== k) { await open(who[k]); on = k; } if (st) await go(`[data-act="sxStat"][data-v="${st}"]`); await top();
+      if (name === 'race-real-down') await top('[data-lk="fh"]'); if (name === 'race-real-mins' && !(await go('[data-act="sxLapAx"][data-v="m"]'))) continue;
+      await one(name); await capture(S, name, { wait: name === 'race-real-live' ? 1500 : 800 }); if (name === 'race-real-mins') await go('[data-act="sxLapAx"][data-v=""]');
+    }
+  } finally { await S.close(); }
+  return S;
+}
 async function sxaskScenario(B, device) {
   const T = FX.TEAMS.nba, nba = FX.makeGame({ sport: 'nba', id: 880401, away: T[0], home: T[1], T0, deep: true }), P = nba.players.find(p => p.teamId === T[0].id) || nba.players[0], P2 = nba.players.find(p => p.teamId === T[1].id) || nba.players[1], ln = p => p.lastName.toLowerCase();
   const run = async (key, views) => {
@@ -1535,6 +1631,8 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('sxs', device)) jobs.push([`the stat explorer, other sports (${device})`, () => sxsScenario(B, device)]); // (1.71.3)
     if (scenWanted('sxp', device)) jobs.push([`the stat explorer's Stats page (${device})`, () => sxpScenario(B, device)]); // (1.75.0)
     if (scenWanted('sxq', device)) jobs.push([`the stat explorer's Pictures page (${device})`, () => sxqScenario(B, device)]); // (1.77.0)
+    if (scenWanted('lap', device)) jobs.push([`the race (${device})`, () => lapScenario(B, device)]); // (1.98.0)
+    if (scenWanted('lapr', device)) jobs.push([`the race on its own engine (${device})`, () => laprScenario(B, device)]); // (1.98.0)
     if (scenWanted('sxsum', device)) jobs.push([`the stat explorer's sums in their parts (${device})`, () => sxsumScenario(B, device)]); // (1.78.0)
     if (scenWanted('sxsup', device)) jobs.push([`the stat explorer's supporting stats (${device})`, () => sxsupScenario(B, device)]);
     if (scenWanted('scg', device)) jobs.push([`the counts a scorer changed (${device})`, () => scgScenario(B, device)]); // (1.91.0)
