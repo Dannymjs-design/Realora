@@ -439,21 +439,21 @@ V('saved-edit', 'svl', '(1.83.6) The same with "Edit" tapped: a cross a row.', t
 V('saved-none', 'svl', '(1.83.6) The Saved list with nothing kept.', true);
 V('saved-history', 'svl', '(Dec 27 2026) The Saved list with its History open: won, lost, push, did not play, and the count on top.', true);
 V('edge-settings', 'edg', '(1.81.0) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
-// 1.96.0: the lines of his apps, through his Edge (the server and the apps stood in for: board.js; every price made up)
-V('lines-page', 'lin', '(1.96.0) A player\'s page with the strip under the projection: one row an app, the other lines of theirs in a row that scrolls, and how one of them moved.', true);
-V('lines-page-alt', 'lin', '(1.96.0) The same with one of those other lines tapped: the page and its chart on it.', true);
-V('lines-page-1q', 'lin', '(1.96.0) His 1st quarter.', true);
-V('lines-page-none', 'lin', '(1.96.0) A number no app has a line of.', true);
-V('lines-side', 'lin', '(1.96.0) A side\'s total.', true);
-V('lines-page-one', 'lin', '(1.96.0) Kalshi alone (the other two have no key at the server), a line of its own that costs over 96 cents among them.', true);
-V('lines-cards-pre', 'lin', '(1.96.0) The prop cards before the start, each with what an app has at its foot.', true);
-V('lines-tiles', 'lin', '(1.96.0) In play: the Spread tile and the cards with an app\'s line.', true);
-V('lines-cards', 'lin', '(1.96.0) In play: the prop cards.', true);
-V('lines-page-live', 'lin', '(1.96.0) A player\'s page in play, Bovada\'s line taken off for now and Chalkboard not read for a while.', true);
-V('lines-settings', 'lin', '(1.96.0) ⚙: the switch, which apps, and how they stand.', true);
-V('lines-home', 'lin', '(1.96.0) The main screen\'s rows with a line of an app under each.', true);
-V('lines-home-live', 'lin', '(1.96.0) The same in play.', true);
-V('lines-saved', 'lin', '(1.96.0) The Saved list with where the apps stand now.', true);
+// 1.97.0: the lines of his apps, through his Edge (the server and the apps stood in for: board.js; every price made up)
+V('lines-page', 'lin', '(1.97.0) A player\'s page with the strip under the projection: one row an app, the other lines of theirs in a row that scrolls, and how one of them moved.', true);
+V('lines-page-alt', 'lin', '(1.97.0) The same with one of those other lines tapped: the page and its chart on it.', true);
+V('lines-page-1q', 'lin', '(1.97.0) His 1st quarter.', true);
+V('lines-page-none', 'lin', '(1.97.0) A number no app has a line of.', true);
+V('lines-side', 'lin', '(1.97.0) A side\'s total.', true);
+V('lines-page-one', 'lin', '(1.97.0) Kalshi alone (the other two have no key at the server), a line of its own that costs over 96 cents among them.', true);
+V('lines-cards-pre', 'lin', '(1.97.0) The prop cards before the start, each with what an app has at its foot.', true);
+V('lines-tiles', 'lin', '(1.97.0) In play: the Spread tile and the cards with an app\'s line.', true);
+V('lines-cards', 'lin', '(1.97.0) In play: the prop cards.', true);
+V('lines-page-live', 'lin', '(1.97.0) A player\'s page in play, Bovada\'s line taken off for now and Chalkboard not read for a while.', true);
+V('lines-settings', 'lin', '(1.97.0) ⚙: the switch, which apps, and how they stand.', true);
+V('lines-home', 'lin', '(1.97.0) The main screen\'s rows with a line of an app under each.', true);
+V('lines-home-live', 'lin', '(1.97.0) The same in play.', true);
+V('lines-saved', 'lin', '(1.97.0) The Saved list with where the apps stand now.', true);
 V('edge-stars', 'edg', '(1.81.0) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
 if (opt('list') && opt('json')) { require('fs').writeFileSync(1, JSON.stringify(VIEWS) + '\n'); process.exit(0); } // (1.91.0: written whole before the end: past 64 KB a pipe had only the first part of it)
@@ -693,7 +693,7 @@ async function edgScenario(B, device) {
     if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); S.edgeApp = 'edge'; await H.click(S.page, '[data-act="edgeTest"]'); await H.sleep(700); /* (1.93.0: the test went out with Edge's picture) */ await capture(S, 'edge-settings', { scroll: /Send my ★ lines and the lines I save/ }); }
   } finally { await S.close(); }
 }
-/** (1.96.0) The lines of his apps: a made-up game with whole seasons behind it, before the start and in play, and the made-up evening; the server's answers are board.js's. */
+/** (1.97.0) The lines of his apps: a made-up game with whole seasons behind it, before the start and in play, and the made-up evening; the server's answers are board.js's. */
 async function linScenario(B, device) {
   const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-cards-pre', 'lines-tiles', 'lines-cards', 'lines-page-live', 'lines-settings'];
   if (G1.some(W)) {
@@ -1573,7 +1573,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
     if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.81.0)
-    if (scenWanted('lin', device)) jobs.push([`the apps' lines (${device})`, () => linScenario(B, device)]); // (1.96.0)
+    if (scenWanted('lin', device)) jobs.push([`the apps' lines (${device})`, () => linScenario(B, device)]); // (1.97.0)
     if (scenWanted('edg', device)) jobs.push([`the ★ lines for the phone (${device})`, () => edgScenario(B, device)]); // (1.81.0)
     if (scenWanted('svb', device)) jobs.push([`the box a page is kept with (${device})`, () => svbScenario(B, device)]); // (1.83.6)
     if (scenWanted('svl', device)) jobs.push([`the Saved list (${device})`, () => svlScenario(B, device)]); // (1.83.6)
