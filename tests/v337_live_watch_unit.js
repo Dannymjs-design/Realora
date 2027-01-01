@@ -1,0 +1,36 @@
+/* 1.109.2 — what watching Ravens at Bengals (Dec 31 2026) and Everton at Leeds (Jan 1 2027) on a phone found. Each check but (guard) is wrong on 1.109.1: RP_FILE=<that script> node tests/v337_live_watch_unit.js
+ *  1. a soccer row goes to its page's own number within seconds, by one answer a man read before any page;  2. a football week's Tuesday and Wednesday without a game are no missing box scores;  3. tiles and yards that fit. The strip of the apps' lines: v306_board_pages_unit 1j2. */
+'use strict'; process.env.TZ = 'America/New_York';
+const { check, done } = require('./_script'), { World, run, clock, wait } = require('./_hm_world'), fs = require('fs'), path = require('path');
+const J = JSON.stringify, SRC = fs.readFileSync(process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), T0 = Date.parse('2026-12-24T22:30:00Z'), C = clock(T0); /* (a Thursday, 5:30 PM in New York) */
+const T = async (name, f) => { let ok = false, d; try { [ok, d] = await f(); } catch (e) { d = String((e && e.stack) || e).slice(0, 500); } check(name, !!ok, typeof d === 'string' ? d : J(d)); };
+const R0 = { top: 0, bottom: 800, left: 0, right: 500, height: 800, width: 500 }, el = (act, d = {}, y = 100) => { const e = { dataset: { act, ...d }, getBoundingClientRect: () => ({ top: y, bottom: y + 40, left: 0, right: 400, height: 40, width: 400 }) }; e.closest = () => e; return e; };
+const BD = { scrollTop: 0, scrollLeft: 0, style: {}, clientHeight: 800, innerHTML: '', els: [], addEventListener() {}, querySelector: () => null, querySelectorAll(s) { return /hmRow/.test(s) ? this.els : []; }, getBoundingClientRect: () => R0 }, st = () => ({ style: { display: 'none' }, innerHTML: '' });
+const NM = ['hmRegions', 'hmRowM', 'hmG', 'hmGames', 'hmReset', 'hmB', 'hmTG', 'hmHole', 'hmOpen', 'hmPj', 'hmSel', 'hmPlays', 'sxEst', 'sxBlank', 'sxFly', 'sxPeek', 'sxPathLog', 'sxSeaOf', 'settings', 'hmIx', 'sxSeason', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }', 'setAt(t) { userAt = t; }', '~PRE', '~preTick', '~preP'];
+const LOG = /^\/players\/(\d+)\/sport\/soccer\/seasonfeed/;
+
+(async () => {
+  /* ---- 1. soccer */
+  const W = World({ T: '2026-12-24', sports: { soccer: { games: 3, sides: 14, per: 5, days: 90, squad: {}, log: 1 } } }), S = await run(W, NM, { clock: C, settings: {} }); let draws = 0;
+  S.setUi({ head: { innerHTML: '', querySelector: () => null }, body: BD, news: st(), sxBar: st(), wbar: st(), gl: st(), sxIn: { value: '', blur() {} }, lksw: st() }); S.setRender(() => { draws++; }); S.show(); S.view.open = true; S.hmOpen(); await S.rest(); S.hmRegions(); await S.rest(); S.hmRegions(); S.settings.preload = true; S.setAt(0); S.sxSeason.set('soccer', 2027); /* (Real's cards and lists say it; the stand-in's don't) */
+  const rows = [...S.hmRowM.entries()].filter(([k, r]) => r.k === 'p' && r.sp === 'soccer' && S.hmG(r.gid) && S.hmG(r.gid).st < 2 && !/\|(?:s\d|leg)$/.test(k)), men = [...new Map(rows.map(x => [String(x[1].pid), x])).values()].slice(0, 6), ids = men.map(x => String(x[1].pid)); BD.els = men.map(([k], i) => el('hmRow', { r: k }, 60 + 60 * i));
+  const held = id => S.sxPeek(S.sxPathLog('soccer', id, S.sxSeaOf('soccer'))) !== undefined, c0 = S.calls.length, v0 = S.HM.ver; let most = 0, turns = 0, back = null;
+  for (; turns < 60 && !ids.every(held); turns++) { S.preTick(Date.now()); if (!ids.every(held)) most = Math.max(most, [...S.sxFly.keys()].filter(p => LOG.test(p)).length); await wait(3); C.skip(600); }
+  const first = S.calls.slice(c0), lead = []; let card = 0; for (const p of first) { const m = LOG.exec(p); if (m) lead.push(m[1]); else if (lead.length || card++ || !/^\/players\/\d+\/sport\/soccer$/.test(p)) break; } /* (one card before them: it says which season it is) */
+  await T('1a the season\'s list of everyone he sees is read before any page is: one answer a man, two at a time, nothing else between them', () => [ids.length >= 4 && ids.every(held) && ids.every(i => lead.slice(0, ids.length).includes(i)) && most <= 2, { most, men: ids.length, lead, first: first.slice(0, 8) }]);
+  for (let i = 0; i < 4; i++) { S.preTick(Date.now()); await wait(3); C.skip(600); } back = S.HM.ver;
+  await T('1b (guard) …the rows are counted again once when the last of them is in', () => [back > v0 && !S.PRE.gn, [v0, back, S.PRE.gn]]);
+  await T('1c (guard) …and a row then says what his page says', () => { const bad = []; for (const [, r] of men) { const a = S.hmPj(r, S.hmG(r.gid)), b = S.sxEst(S.hmSel('soccer', r.pid), { stat: r.key, gm: r.gid }); if (!a || !b || a.v == null || Math.abs(a.v - b.v) > 0.0501) bad.push([r.pid, r.key, a && a.v, b && b.v]); } return [!bad.length && men.length > 0, bad]; });
+  await T('1d (guard) read once: nothing of it is asked again at the next looks', async () => { const n = S.calls.filter(p => LOG.test(p)).length; for (let i = 0; i < 4; i++) { S.PRE.tAt = 0; S.preTick(Date.now()); await wait(3); C.skip(5000); } const M = S.calls.filter(p => /season=2027/.test(p)).map(p => (LOG.exec(p) || [])[1]).filter(Boolean); /* (last season's list is the page's own) */ return [ids.every(i => M.filter(x => x === i).length === 1), [n, M.length]]; });
+  await T('1e (guard) switched off in ⚙: none', async () => { const B = await run(W, NM, { clock: C, settings: {} }); B.setUi({ head: { innerHTML: '', querySelector: () => null }, body: BD, news: st(), sxBar: st(), wbar: st(), gl: st(), sxIn: { value: '', blur() {} }, lksw: st() }); B.setRender(() => {}); B.show(); B.view.open = true; B.hmOpen(); await B.rest(); B.hmRegions(); B.settings.preload = false; B.setAt(0); const n = B.calls.length; for (let i = 0; i < 5; i++) { B.preTick(Date.now()); await wait(3); C.skip(600); } return [B.calls.slice(n).every(p => !LOG.test(p)), B.calls.slice(n, n + 3)]; });
+
+  /* ---- 2. football's week */
+  const nfl = async gap => { const X = World({ T: '2026-12-24', sports: { nfl: { games: 2, sides: 8, per: 4, days: 40, squad: {}, gap } } }), A = await run(X, NM, { clock: C, settings: {} }); A.show(); await A.rest(); return A; }, dow = k => new Date(Date.parse('2026-12-24T12:00:00Z') - k * 864e5).getUTCDay();
+  const A = await nfl(k => /[23]/.test(dow(k))); await T('2a a Thursday: nobody played on Tuesday and Wednesday, and nothing is said to be missing', () => [A.hmTG('nfl', A.hmGames('nfl')[0].a.id).length >= 3 && Object.keys(A.hmIx().nfl ? A.hmIx().nfl.d : {}).length >= 0 && A.hmHole('nfl') === '', A.hmHole('nfl')]);
+  const B = await nfl(k => k >= 1 && k <= 9); await T('2b the week before without a single box is still said, from its Thursday to its Monday', () => [/Real gave no box scores for Dec 17 to Dec 21: if a game was played then/.test(B.hmHole('nfl')), B.hmHole('nfl')]);
+
+  /* ---- 3. room */
+  await T('3a eight tiles of 100% on a phone stand apart, by smaller figures, never under 12 px', () => { const m = /\.wrap\.ph \.sxty:has\(>:nth-child\(9\)\) b\{font-size:clamp\((\d+)px,[\d.]+vw,\d+px\);letter-spacing:-\.\d+px\}/.exec(SRC); return [!!m && +m[1] >= 12, m && m[0]]; });
+  await T('3b "1161 yds" stays on one line', () => [/\.sxwt>div>b\{text-align:right;white-space:nowrap\}/.test(SRC) && /grid-template-columns:minmax\(0,1fr\) 66px 70px 38px/.test(SRC), '']);
+  done();
+})();
