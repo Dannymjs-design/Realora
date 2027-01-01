@@ -1,5 +1,5 @@
 // 1.108.2 — the counts that came late (the coordinator of Jan 1 2027, after the audits of that day: "a man's numbers stood 50 to 100 s behind Real's own plays and said "2 s ago"").
-//  1. Football: Real's own plays read every 8 s for the game on screen, and a count shown from them until its box has it, 69 s later typically, over 109 for one in ten.
+//  1. Football: Real's own plays read every 8 s for the game on screen, and a count shown from them until its box has it, 69 s later typically, 118 for one in ten.
 //  2. What isn't taken from a play: a tackle, a college passer's runs; a play that is gone takes its count with it.
 //  3. The final box once more, five minutes after the end.
 //  4. The score at a break and at 0:00 of the last period; tennis by its score with each box; baseball's hits and errors are no runs.
