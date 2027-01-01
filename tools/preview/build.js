@@ -17,7 +17,7 @@
 //   node tools/preview/build.js [--only=view,view…] [--out=dir] [--phone | --desktop] [--jobs=4] [--audit] [--first-list] [--long-start] [--list [--json]]
 'use strict';
 const fs = require('fs'), path = require('path');
-const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), MORE = require('./more.js'), EV = require('./evening.js');
+const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), MORE = require('./more.js'), EV = require('./evening.js'), BD = require('./board.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x === `--${k}` || x.startsWith(`--${k}=`)); return a == null ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
@@ -419,6 +419,21 @@ V('saved-edit', 'svl', '(1.83.6) The same with "Edit" tapped: a cross a row.', t
 V('saved-none', 'svl', '(1.83.6) The Saved list with nothing kept.', true);
 V('saved-history', 'svl', '(Dec 27 2026) The Saved list with its History open: won, lost, push, did not play, and the count on top.', true);
 V('edge-settings', 'edg', '(1.81.0) ⚙: the ★ lines sent to the owner\'s own server for alerts on their phone — the switch, what is sent, where it stands.', true);
+// 1.97.0: the lines of his apps, through his Edge (the server and the apps stood in for: board.js; every price made up)
+V('lines-page', 'lin', '(1.97.0) A player\'s page with the strip under the projection: one row an app, the other lines of theirs in a row that scrolls, and how one of them moved.', true);
+V('lines-page-alt', 'lin', '(1.97.0) The same with one of those other lines tapped: the page and its chart on it.', true);
+V('lines-page-1q', 'lin', '(1.97.0) His 1st quarter.', true);
+V('lines-page-none', 'lin', '(1.97.0) A number no app has a line of.', true);
+V('lines-side', 'lin', '(1.97.0) A side\'s total.', true);
+V('lines-page-one', 'lin', '(1.97.0) Kalshi alone (the other two have no key at the server), a line of its own that costs over 96 cents among them.', true);
+V('lines-cards-pre', 'lin', '(1.97.0) The prop cards before the start, each with what an app has at its foot.', true);
+V('lines-tiles', 'lin', '(1.97.0) In play: the Spread tile and the cards with an app\'s line.', true);
+V('lines-cards', 'lin', '(1.97.0) In play: the prop cards.', true);
+V('lines-page-live', 'lin', '(1.97.0) A player\'s page in play, Bovada\'s line taken off for now and Chalkboard not read for a while.', true);
+V('lines-settings', 'lin', '(1.97.0) ⚙: the switch, which apps, and how they stand.', true);
+V('lines-home', 'lin', '(1.97.0) The main screen\'s rows with a line of an app under each.', true);
+V('lines-home-live', 'lin', '(1.97.0) The same in play.', true);
+V('lines-saved', 'lin', '(1.97.0) The Saved list with where the apps stand now.', true);
 V('edge-stars', 'edg', '(1.81.0) "Your bets on this game" with a line that server can\'t count, and how many are on the phone.', true);
 
 if (opt('list') && opt('json')) { require('fs').writeFileSync(1, JSON.stringify(VIEWS) + '\n'); process.exit(0); } // (1.91.0: written whole before the end: past 64 KB a pipe had only the first part of it)
@@ -657,6 +672,43 @@ async function edgScenario(B, device) {
     await H.until(async () => !!(S.edgeSent && S.edgeSent.games.length && S.edgeSent.games[0].lines.length > 2), 12000); await H.sleep(1200); await tab(S, 'team'); await capture(S, 'edge-stars', { scroll: /Your bets on this game/ });
     if (wanted('edge-settings', device)) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(500); S.edgeApp = 'edge'; await H.click(S.page, '[data-act="edgeTest"]'); await H.sleep(700); /* (1.93.0: the test went out with Edge's picture) */ await capture(S, 'edge-settings', { scroll: /Send my ★ lines and the lines I save/ }); }
   } finally { await S.close(); }
+}
+/** (1.97.0) The lines of his apps: a made-up game with whole seasons behind it, before the start and in play, and the made-up evening; the server's answers are board.js's. */
+async function linScenario(B, device) {
+  const T = FX.TEAMS, g = FX.makeGame({ sport: 'nba', id: 880471, away: T.nba[0], home: T.nba[1], T0, deep: true }), KEY = { key: `rk_${'made_up_'.repeat(4)}` }, W = n => wanted(n, device), G1 = ['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one', 'lines-cards-pre', 'lines-tiles', 'lines-cards', 'lines-page-live', 'lines-settings'];
+  if (G1.some(W)) {
+    const S = await H.session(B, { device, games: [g], store: { settings: SETTINGS, edge: KEY, exSeen: { agree: Date.now() - 2 * HOUR, sx: Date.now() - 2 * HOUR } } }), sxText = () => H.inRoot(S.page, r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 45000) => { let last = null, since = Date.now(); await H.until(async () => { const t = (await sxText()).replace(/\d+ (?:s|min)\b/g, ''); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 2500; }, ms, 400); };
+    let z = {}; const now = () => ({ [g.id]: z }), P = g.players.filter(p => p.teamId === g.h.id)[1], nm = p => `${p.firstName} ${p.lastName}`; const lines = o => { S.board = BD.board(BD.ofFixture([g], now), o); }, go = async sel => { await H.until(() => H.has(S.page, sel), 10000); if (!(await H.click(S.page, sel))) console.log(`   (the apps' lines: ${sel} not found)`); await H.sleep(300); await steady(); };
+    const card = async re => { await tab(S, 'props'); await H.until(() => H.has(S.page, '.sxn'), 20000); if (!(await H.clickText(S.page, '.sxn', re))) await H.click(S.page, '.sxn'); await H.sleep(300); await steady(); };
+    lines({ move: { n: nm(P), stat: 'pts', from: 27.5 } });
+    try {
+      S.latency = 300; await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await waitIdle(S); await H.sleep(1500); await unfold(S);
+      if (W('lines-settings')) { await H.click(S.page, '[data-act="settings"]'); await H.sleep(900); await capture(S, 'lines-settings', { scroll: /Show my apps' lines/ }); await H.clickText(S.page, 'button', /^(Done|Back|Close)\b/); await H.sleep(400); }
+      if (W('lines-cards-pre')) { await tab(S, 'props'); await H.sleep(2500); await capture(S, 'lines-cards-pre', { scroll: /^▼\s*Points|^Points$/ }); }
+      if (['lines-page', 'lines-page-alt', 'lines-page-1q', 'lines-page-none', 'lines-side', 'lines-page-one'].some(W)) {
+        await card(new RegExp(nm(P))); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page', { wait: 1500 });
+        if (W('lines-page-alt')) { await go('.bkl .bkb~.bkb~.bkb'); await capture(S, 'lines-page-alt', { wait: 800 }); }
+        if (W('lines-page-1q')) { await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="part"]'); e.value = 'q1'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }); await H.sleep(300); await steady(60000); await capture(S, 'lines-page-1q', { wait: 1200 }); await H.inRoot(S.page, r => { const e = r.querySelector('select[data-sxf="part"]'); e.value = 'full'; e.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }); await steady(); }
+        if (W('lines-page-none')) { await go('[data-act="sxStat"][data-v="to"]'); await capture(S, 'lines-page-none', { wait: 800 }); await go('[data-act="sxStat"][data-v="pts"]'); }
+        if (W('lines-page-one')) { lines({ apps: 'k', dear: true }); await H.sleep(62000); await go('[data-act="sxStat"][data-v="reb"]'); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-one', { wait: 500 }); lines({}); }
+        if (W('lines-side')) { await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(500); await toSearch(S); await steady(); await pickName(S, new RegExp(g.h.name)); await H.sleep(300); await steady(); await go('[data-act="sxStat"][data-v="tot"]').catch(() => {}); await capture(S, 'lines-side', { wait: 1500 }); }
+      }
+      if (['lines-tiles', 'lines-cards', 'lines-page-live'].some(W)) {
+        g.phase = 'live'; const b = FX.statsOf(g), val = (r, l) => { const v = (r.statValues || []).find(x => x.label === l); return v ? +String(v.value).split('/')[0] || 0 : 0; }; z = { gone: 0.6, score: [(b.gameBoxScore || {}).awayTeamScore || 81, (b.gameBoxScore || {}).homeTeamScore || 77], has: Object.fromEntries((b.playerBoxScores || []).map(r => { const p = g.players.find(x => x.id === r.playerId) || {}, [a, c, d] = ['pts', 'reb', 'ast'].map(l => val(r, l)); return [nm(p), { pts: a, reb: c, ast: d, pra: a + c + d, pr: a + c, pa: a + d }]; })) };
+        lines({ age: { c: 400 }, off: [nm(P), 'pts'] }); await S.open(g, T0 - Date.now() + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 30000); await H.sleep(4000); await waitIdle(S, 90000); await H.sleep(2500); await unfold(S);
+        await tab(S, 'team'); await capture(S, 'lines-tiles', { wait: 2500 }); await tab(S, 'props'); await capture(S, 'lines-cards', { wait: 1500, scroll: /^▼\s*Rebounds|^Rebounds$/ }); if (W('lines-page-live')) { await card(new RegExp(nm(P))); await go('[data-act="sxStat"][data-v="pts"]'); await capture(S, 'lines-page-live', { wait: 1500 }); }
+      }
+    } finally { await S.close(); }
+  }
+  const desk = device === 'desktop', NOW = '2026-12-23T23:02:00Z', LIVE = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: T.nba[0], home: T.nba[1], T0: Date.parse(NOW) + HOUR });
+  const at = async (now, views) => {
+    if (!views.some(([n]) => W(n))) return; const E = EV.evening({ now }); if (views[0][0] === 'lines-saved') { E.gOf('nba', 0).t -= 3 * HOUR; E.when(Date.parse(now)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, edge: KEY, sxSaved: views[0][0] === 'lines-saved' ? EV.lines(E) : EV.saved(E, {}), ...EV.kept({}, ['2026-12-22T22:30:00Z', ...(now === LIVE ? ['2026-12-23T22:50:00Z'] : [])]) } }); S.evening = E; S.home = true; if (desk) S.rail = 'dark'; S.board = BD.board(BD.ofEvening(E), {});
+    try {
+      await S.open(fx, Date.parse(now) - Date.now()); await H.until(() => (desk ? S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'), e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000);
+      if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the apps\' lines: the main screen is not whole in 40 s)'); await H.sleep(2500); for (const [n, f, scroll] of views) { if (f) await f(S); await capture(S, n, { wait: 900, ...(scroll ? { scroll } : {}) }); }
+    } finally { await S.close(); }
+  };
+  await at(NOW, [['lines-home', null, /^Lines tonight/]]); await at(LIVE, [['lines-home-live']]); await at(LIVE, [['lines-saved', async S => { await H.click(S.page, '[data-act="hmSv"]'); await H.sleep(6000); }]]);
 }
 /** (1.81.0) The schedule: a guard of tonight's NBA game with the search's words, his side's total, an NHL side with the widest letters for keys. */
 async function schScenario(B, device) {
@@ -1468,6 +1520,7 @@ article img{width:100%;height:190px;object-fit:cover;object-position:right top;b
     if (scenWanted('mlist', device)) jobs.push([`a 13-game list (${device})`, () => mlistScenario(B, device)]);
     if (scenWanted('mhome', device)) jobs.push([`many lists kept (${device})`, () => mhomeScenario(B, device)]);
     if (scenWanted('hm', device)) jobs.push([`the main screen (${device})`, () => hmScenario(B, device)]); // (1.81.0)
+    if (scenWanted('lin', device)) jobs.push([`the apps' lines (${device})`, () => linScenario(B, device)]); // (1.97.0)
     if (scenWanted('edg', device)) jobs.push([`the ★ lines for the phone (${device})`, () => edgScenario(B, device)]); // (1.81.0)
     if (scenWanted('svb', device)) jobs.push([`the box a page is kept with (${device})`, () => svbScenario(B, device)]); // (1.83.6)
     if (scenWanted('svl', device)) jobs.push([`the Saved list (${device})`, () => svlScenario(B, device)]); // (1.83.6)
