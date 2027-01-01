@@ -62,7 +62,7 @@ const S6 = s => +(s / 1000).toFixed(2);
   // R-F6 — the score read's wait for Real's socket: no read only when the box held is of the score now
   // ================================================================================================================================
   {
-    const w = world({ seconds: 90, scoreEvery: 0, events: [[10000, 'ws', [40, 38]], [30000, 'ws', [40, 38]], [31000, 'score', [42, 38]], [50000, 'score', [44, 38]], [51000, 'ws', [44, 38]], [76000, 'ws', [46, 38]], [76500, 'score', [46, 38]]] }), st = statsOf(w);
+    const w = world({ seconds: 90, scoreEvery: 0, events: [[10000, 'ws', [40, 38]], [29000, 'ws', [40, 38]], [31000, 'score', [42, 38]], [45000, 'ws', [42, 38]], [50000, 'score', [44, 38]], [51000, 'ws', [44, 38]], [66000, 'ws', [44, 38]], [76000, 'ws', [46, 38]], /* (1.96.0: the socket at a steady pace, under 20 s apart: only then does it stand for a read — it is started for every live game now) */ [76500, 'score', [46, 38]]] }), st = statsOf(w);
     const inW = (a, b) => st.filter(r => r.at > a && r.at <= b).map(r => S6(r.at));
     check('R-F6a the socket\'s frame first (of the score before), then a score: the frame never cancels the score\'s read — one within 3.5 s', inW(31000, 34500).length === 1, { reads: st.map(r => S6(r.at)) });
     check('R-F6b the score first, then the socket\'s frame of it a second later: no read of the panel\'s (Real\'s box came)', inW(50000, 53500).length === 0, inW(50000, 53500));
@@ -293,7 +293,8 @@ const S6 = s => +(s / 1000).toFixed(2);
       };
       const ok = await run(false), no = await run(true);
       check('R8-N1 (guard) resting and able to read: the box read every 12 s and the lease renewed at those reads (written again within 39 s)', ok.a0 > 0 && ok.n2 - ok.n1 >= 2 && ok.a1 > ok.a0, ok);
-      check('R8-N1 resting and not reading (Real didn\'t answer: the minute\'s rest): no box read — and the lease is not renewed, it lapses to a tab that can read (before: renewed all the same, 12 s for the other tab for as long as this one sat there)', no.a0 > 0 && no.n2 === no.n1 && no.a1 === no.a0, no);
+      // (Moved: the owner, Dec 31 2026: "Then find and fix other slow spots": a read Real didn't answer rests 5 s, then 20, then the minute)
+      check('R8-N1 Real not answering: asked again 5 s and 20 s on, then a minute\'s rest (two reads at most in the 39 s), and the lease is not renewed by a read that failed: it lapses to a tab that can read', no.a0 > 0 && no.n2 - no.n1 >= 1 && no.n2 - no.n1 <= 2 && no.a1 === no.a0, no);
     } finally { Date.now = realNow; }
   }
   console.log(`${checks} checks, ${wrong} wrong`);

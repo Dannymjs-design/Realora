@@ -163,7 +163,7 @@ const rout = { // Q4 5:30, STO 26 – LSU 70 (34:30 played): LSU's Johnson and F
   //  STO: …" (blowHeadHtml) — where floorHeadHtml's own line, still checked above, said "LSU: all five starters on the bench since 3:38 of the 4th")
   check('the panel: "LSU up 46 · LSU\'s starters on the bench since 3:38 of the 4th" right under the LIVE line', /<div class="live"[^]*?<\/div><div class="warn note"[^>]*><b>LSU<\/b> up 46 · LSU's starters on the bench since 3:38 of the 4th · STO[: ]/.test(pt), (pt.match(/<div class="live"[^]{0,900}/) || [pt.slice(0, 300)])[0]);
   const pp = panel('players'), rowOf = n => (pp.match(new RegExp(`<tr><td><button class="lnk pl"[^>]*>${n}</button>[^]*?</td>`)) || [''])[0];
-  check('…the Projections tab: a dot beside Reynolds (on the floor), none beside Knox (on the bench)', /t-ok[^>]*>\s*•/.test(rowOf('Lori Reynolds')) && !/•/.test(rowOf('Grace Knox')), [rowOf('Lori Reynolds'), rowOf('Grace Knox'), pp.slice(0, 200)]);
+  check('…the Projections tab: a dot beside Reynolds (on the floor), none beside Knox (on the bench)', /(?:t-ok[^>]*>\s*•|class="pst in"[^>]*>on the floor<)/.test(rowOf('Lori Reynolds')) && !/•|pst in/.test(rowOf('Grace Knox')) /* (1.96.0: in words, plTag) */, [rowOf('Lori Reynolds'), rowOf('Grace Knox'), pp.slice(0, 200)]);
   delete PL[110];
   const close = head(gm(4, 3, 10, 60, 62), bB);
   check('(guard) a close game: no line', close === '', close);

@@ -1,3 +1,4 @@
+// (1.96.0: the NHL's clock is read out of its play-by-play page, the plays with it, where /landing was: the owner, Dec 31 2026: "Count a point or stat as soon as play-by-play has it")
 // 1.29 — the final review's fixes (round 1), each a check that fails on the script before them (de1b803):
 //  1. the outside scoreboards are not asked while the live lines are paused (Real's sign-in lapsed) or stale (Real stopped answering) —
 //     no clock is taken from them then (extTick, as boxSoonFire and Real's own clock read);
@@ -55,7 +56,7 @@ const till = async (ms, f) => { const rest = n => new Promise(r => setTimeout(r,
     const run = async kind => {
       skew = 0; const reqs = [], mode = { v: 'up' };
       const answer = (o, j, age) => { reqs.push({ url: o.url, method: o.method, at: Date.now() }); o.onload({ status: 200, responseHeaders: age != null ? `age: ${age}\r\n` : '', responseText: JSON.stringify(j), finalUrl: o.url }); return { abort() {} }; };
-      const gm = o => (/\/v1\/score\//.test(o.url) ? answer(o, FX.nhl_score, 3) : /\/landing/.test(o.url) ? answer(o, FX.nhl_landing, 1) : /espn.*scoreboard\?dates=/.test(o.url) ? answer(o, FX.espn_nhl)
+      const gm = o => (/\/v1\/score\//.test(o.url) ? answer(o, FX.nhl_score, 3) : /\/play-by-play/.test(o.url) ? answer(o, FX.nhl_landing, 1) : /espn.*scoreboard\?dates=/.test(o.url) ? answer(o, FX.espn_nhl)
         : /espn.*scoreboard\/\d+/.test(o.url) ? answer(o, FX.espn_nhl.events.find(e => e.id === '401892853')) : undefined);
       const fetch = async url => { if (mode.v === 'down') throw new TypeError('Failed to fetch'); return json(200, /\/light/.test(url) ? { game: liveUtah() } : {}); };
       const S = load(['extTick', 'cur', 'view', 'pausedFor', 'staleFor', 'liveCheck', 'wrappedFetch', 'setUi(v) { ui = v; }'], {}, { ...FILE, gm, fetch, setTimeout: fn => setTimeout(fn, 0), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
@@ -389,7 +390,7 @@ const till = async (ms, f) => { const rest = n => new Promise(r => setTimeout(r,
     const sim = (landing, secs = 300) => { // (→ the landing page's sightings — the day list's own, at 4:35 when the game is found, aside)
       skew = 0; const t0 = Date.now(), asks = [];
       const answer = (o, j, age) => { o.onload({ status: 200, responseHeaders: `age: ${age}\r\n`, responseText: JSON.stringify(j), finalUrl: o.url }); return { abort() {} }; };
-      const gm = o => { const t = (Date.now() - t0) / 1000; if (/\/v1\/score\//.test(o.url)) return answer(o, FX.nhl_score, 0); if (/\/landing/.test(o.url)) { asks.push(t); const { left, run, age } = landing(t); return answer(o, { ...FX.nhl_landing, clock: { ...FX.nhl_landing.clock, secondsRemaining: left, running: run } }, age); } o.onerror({ status: 0 }); return { abort() {} }; }; // (ESPN off)
+      const gm = o => { const t = (Date.now() - t0) / 1000; if (/\/v1\/score\//.test(o.url)) return answer(o, FX.nhl_score, 0); if (/\/play-by-play/.test(o.url)) { asks.push(t); const { left, run, age } = landing(t); return answer(o, { ...FX.nhl_landing, clock: { ...FX.nhl_landing.clock, secondsRemaining: left, running: run } }, age); } o.onerror({ status: 0 }); return { abort() {} }; }; // (ESPN off)
       const S = load(NAMES, {}, { ...FILE, gm });
       Object.assign(S.cur, { key: 'nhl:77', sport: 'nhl', watch: { id: 77, sport: 'nhl' }, gameId: 77, game: liveUtah(), gameAt: Date.now(), data: { sport: 'nhl', label: 'UTAH @ VGK', names: { a: ['UTAH', 'Utah', 'Mammoth'], h: ['VGK', 'Vegas', 'Golden Knights'] } } });
       S.view.open = true;

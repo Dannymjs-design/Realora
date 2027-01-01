@@ -44,7 +44,7 @@ const PRE_PLAYERS = '<div class="tbl"><table><thead><tr><th>Player</th><th>PTS</
 // (1.84.61: the parts are shared out from the Final, so they add up to it. The rows here come to 27 + 28 = 55 for IND where the rest had 41.25 for a rest of 41.5: 13.4 and 27.8 in place of 13.5 and 28; the title says what the reading had)
 const AS = (r, v) => `<td title="the reading: ${r} — from here, its share of the Final's rest">${v}</td>`, ADDS = 'the parts add up to it — each is shown to a tenth, so the parts as shown can be 0.1 or 0.2 off it from the rounding alone';
 const partsOf = h => { const i = h.indexOf('<div class="tbl"><table><thead><tr><th>Score by part'), j = h.indexOf('<div class="tbl"><table><thead><tr><th>The reading'); return i < 0 ? '' : h.slice(i, j < 0 ? undefined : j); };
-const playersOf = h => { const i = h.indexOf('<div class="tbl"><table><thead><tr><th>Player</th>'); if (i < 0) return ''; const s = h.slice(i), j = s.indexOf('</tbody></table></div>'); return s.slice(0, j + 22).replace(/<tr class="plx">[^]*?<\/td><\/tr>/g, ''); };
+const playersOf = h => { const i = h.indexOf('<div class="tbl"><table><thead><tr><th>Player</th>'); if (i < 0) return ''; const s = h.slice(i), j = s.indexOf('</tbody></table></div>'); return s.slice(0, j + 22).replace(/<tr class="plx">[^]*?<\/td><\/tr>/g, '').replace(/<span class="pst [^>]*>[^<]*<\/span>/g, '') /* (1.96.0: whether he is playing stands beside his name — v310_status_unit's) */; };
 const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
 
 (async () => {
