@@ -1,5 +1,5 @@
-// 1.106.2 — what four agents found watching one match of ESPN's from the seat of someone with a position in it (the owner, Jan 1 2027: "have agents look at the ahl vs neom game see if theres any issues if a person like me was deciding on a position").
-// Each fails on 1.106.1 (RP_FILE=<that build>). The world is made up (tools/preview/more.js): Ashby Town (0) 1, Fenwick City (5) 0, 63'.
+// 1.106.3 — what four agents found watching one match of ESPN's from the seat of someone with a position in it (the owner, Jan 1 2027: "have agents look at the ahl vs neom game see if theres any issues if a person like me was deciding on a position").
+// Each fails on 1.106.2 (RP_FILE=<that build>). The world is made up (tools/preview/more.js): Ashby Town (0) 1, Fenwick City (5) 0, 63'.
 const { world, J, T, words, done } = require('./_sx179'), MO = require('../tools/preview/more.js');
 const id = i => String(7000000000900 + i), pid = (i, k) => `7${String(900 + i).padStart(7, '0')}${String(1000 + 100 * i + k).padStart(8, '0')}`, K = 'g|601';
 (async () => {
