@@ -16,6 +16,7 @@
 //   /explore/sport/{s}/playerboxscores/top?…              everyone's rows of some days  ← games of those days, then their players' rows by game
 //   /games/{id}/sport/{s}/stats                           a game's box, in play or over ← the NBA: box_scores/live, box_scores?date=; others: rows by game
 //   /players/{id}/sport/{s}/seasonfeed?season=&limit=     a player's season, for L30    ← rows by player and season
+//   /games/{id}/sport/nba/feed?version=2&view=all&…       a game's plays, for the race  ← plays?game_id= (the NBA alone: see playsOf)
 //   /explore/sport/{s}/news/recent?type=injury            who is hurt                   ← player_injuries
 //   /teams/{id}/sport/{s}/players?season=                 a side's players, each with how he stands ← players/active + player_injuries
 //   /teamstandings/sport/{s}/conference/{c}/division/{d}  games and points a game, for and against  ← the season's games, counted here
@@ -175,6 +176,32 @@ async function tableOf(sp, conf, div, season, bdl) {
   const lo = x => String(x ?? '').replace(/ern$/i, '').toLowerCase(), c = lo(conf), d = String(div).toLowerCase(), cf = t => t.conference ?? t.conference_name, dv = t => t.division ?? t.division_name; return { teamStandings: [...T.values()].filter(e => lo(cf(e.t)) === c && (d === 'all' || String(dv(e.t) || '').toLowerCase().startsWith(d.slice(0, 3)))).map(e => ({ teamId: e.t.id, team: teamOf(sp, e.t), games: e.n, wins: e.w, losses: e.n - e.w, pointsPerGameFor: +(e.f / e.n).toFixed(2), pointsPerGameAgainst: +(e.a / e.n).toFixed(2), goalsFor: e.f, goalsAgainst: e.a })) };
 }
 
+/** A game's plays of theirs (the NBA's) as one of Real's feeds, for the race: one answer a game serves every player of both sides, and a finished game's never changes.
+ *  A play of Real's names who did it and what kind it was; the script counts from that (baskets, threes, tries, free throws by the trip, assists, steals, blocks, turnovers) and, for what
+ *  Real's plays only carry as a man's running line, from the line: a rebound is such a play here, with his rebounds so far on it (Real's code 3). Nothing is guessed: a play that names
+ *  nobody is nobody's, and the engine lets a game into a race only where these come to his box. Fouls, changes and stoppages are left out: the race counts none of them.
+ *  No score is put on a play: theirs can stand an older one on a later play (a free throw at 5-18 after a basket at 7-17), which the script would read as a basket taken back. A missed three they write
+ *  with neither "three" nor its feet is a try nobody can tell: such a game then doesn't come to his box for threes tried, and is left out of that race alone. */
+function playsOf(sp, gid, list) {
+  if (sp !== 'nba' || !Array.isArray(list)) return null; const out = [], reb = new Map(); let n = 0;
+  for (const p of list.slice().sort((a, b) => (a.order || 0) - (b.order || 0))) {
+    const t = String(p.text || '').replace(/\s+/g, ' '), A = (Array.isArray(p.participants) ? p.participants : []).map(x => (x && typeof x === 'object' ? x.id : x)).filter(x => x != null), per = +p.period || 0, ft = /\b(\d{1,2})-foot\b/.exec(t), ck = /^(\d{1,2}):(\d\d)(?:\.\d+)?$|^(\d{1,2}(?:\.\d+)?)$/.exec(String(p.clock || '').trim()); if (!(per > 0) || !A.length) continue;
+    const base = { gameId: +gid, period: per, label: t, teamId: p.team && p.team.id != null ? p.team.id : null, ...(ft ? { distance: +ft[1] } : {}), ...(ck ? { display: { clock: { time: ck[3] != null ? ck[3] : `${+ck[1]}:${ck[2]}` } } } : {}) };
+    const put = (type, a, x = {}) => { n++; out.push({ id: n, sequence: n, type, primaryPlayerId: a, ...base, ...x, additionalInfo: { nbaGameEventId: n } }); };
+    if (p.shooting_play) {
+      const made = /\bmakes\b/i.test(t); if (!made && !/\bmisses\b|\bblocks\b/i.test(t)) continue;
+      if (/free throw/i.test(t) || /^free throw/i.test(String(p.type || ''))) put('FreeThrows', A[0], { metadata: { fts: `${made ? 1 : 0}/1` } });
+      else if (made) { if (p.score_value !== 2 && p.score_value !== 3) continue; put('FieldGoalMade', A[0], { points: p.score_value, ...(/\bassists\)/i.test(t) && A[1] != null ? { secondaryPlayerId: A[1] } : {}) }); }
+      else { put('FieldGoalMissed', A[0]); if (/\bblocks\b/i.test(t) && A[1] != null) put('Block', A[1]); }
+    } else if (/\brebound\b/i.test(t)) { const k = String(A[0]), v = (reb.get(k) || 0) + 1; reb.set(k, v); put('Rebound', A[0], { metadata: { [k]: { 3: v } } }); }
+    else if (/\bturnover\b|offensive charge/i.test(t)) { if (/\bsteals\)/i.test(t) && A[1] != null) put('Steal', A[1], { secondaryPlayerId: A[0] }); else put('Turnover', A[0]); }
+  }
+  return { plays: out };
+}
+/** Their list of a game's plays is whole once it says the game ended. One that was read while the game was on (for who is on the floor) is not: it is asked for once more, six hours old at the most, and until a whole one comes there is no feed (503: asked again another time). */
+const wholeGame = P => !!P && Array.isArray(P.data) && P.data.some(p => /^end game$/i.test(String(p.type || '').trim()) || /^end of game$/i.test(String(p.text || '').trim()));
+async function feedOf(sp, gid, bdl) { if (!LG[sp] || !LG[sp].plays || sp !== 'nba') return undefined; const path = `${LG[sp].front}plays?game_id=${gid}`; let P = await bdl(path, { ttlMs: FOREVER }); if (P && !wholeGame(P)) P = await bdl(path, { ttlMs: 6 * 3600e3 }); return wholeGame(P) ? playsOf(sp, gid, P.data) : null; }
+
 async function feed(realPath, bdl) {
   const p = String(realPath || ''), ok = b => (b ? { st: 200, body: b } : { st: 503, body: null }); let m;
   if (/odds|prop|predict|fantasy|contract|wager/i.test(p) || typeof bdl !== 'function') return { st: 404, body: null };
@@ -183,6 +210,7 @@ async function feed(realPath, bdl) {
     if ((m = /^\/explore\/sport\/(\w+)\/playerboxscores\/top\?viewFrame=custom&viewFrameInfo=([^&]+)&limit=\d+$/.exec(p)) && LG[m[1]]) { let f = null; try { f = JSON.parse(decodeURIComponent(m[2])); } catch { f = null; } if (!f || !/^\d{4}-\d\d-\d\d$/.test(f.afterDate) || !/^\d{4}-\d\d-\d\d$/.test(f.beforeDate)) return { st: 404, body: null }; return ok(await bulkOf(m[1], f.afterDate, f.beforeDate, bdl)); }
     if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/stats$/.exec(p)) && LG[m[2]]) { const r = await boxOf(m[2], m[1], bdl); return r.st === 200 ? r : { st: r.st, body: null }; }
     if ((m = /^\/players\/(\d+)\/sport\/(\w+)\/seasonfeed\?season=(\d{4})&limit=\d+$/.exec(p)) && LG[m[2]]) return ok(await logOf(m[2], m[1], +m[3], bdl));
+    if ((m = /^\/games\/(\d+)\/sport\/(\w+)\/feed\?version=2&view=all&viewFrame=default$/.exec(p)) && LG[m[2]]) { const b = await feedOf(m[2], m[1], bdl); return b === undefined ? { st: 404, body: null } : ok(b); }
     if ((m = /^\/explore\/sport\/(\w+)\/news\/recent\?type=injury/.exec(p)) && LG[m[1]]) return ok(await newsOf(m[1], bdl));
     if ((m = /^\/teams\/(\d+)\/sport\/(\w+)\/players(?:\?season=\d+)?$/.exec(p)) && LG[m[2]]) { const b = await squadOf(m[2], m[1], bdl); return b === undefined ? { st: 404, body: null } : ok(b); }
     if ((m = /^\/teamstandings\/sport\/(\w+)\/conference\/(\w+)\/division\/(\w+)\?season=(\d{4})&expanded=true$/.exec(p)) && LG[m[1]]) return ok(await tableOf(m[1], m[2], m[3], +m[4], bdl));
@@ -191,4 +219,4 @@ async function feed(realPath, bdl) {
 }
 /** boxes: the NBA's evenings from their day's boxes (the largest plan; false: by each game's rows, which the middle plan has). starters: the history's and the live box's "who started" from their line-ups (the plan must have them: with none, set false, or the evenings never fill). floor: who is on the floor from their plays. */
 feed.opt = { starters: true, floor: true, boxes: true };
-module.exports = { feed, LEAGUES, floorOf, LG };
+module.exports = { feed, LEAGUES, floorOf, playsOf, LG };
