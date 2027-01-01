@@ -87,7 +87,7 @@ async function engine(o = {}) {
     const nt = S.HM.N.get(sp); if (nt && Date.now() - nt.at > (G.some(near) ? 5 : 20) * 60000) { nt.at = 0; S.HM.stale = true; }
     await pump(max || o.pumpMs || 8000); await table(sp); await live(sp);
   }
-  /** The race's table (1.100.0: the script's numbers of an NBA game in play go by it): asked every five minutes until there is one, then every hour; what it means is the script's own to say (sxRtbIn). None: every number is as it was without it. */
+  /** The race's table (1.105.0: the script's numbers of an NBA game in play go by it): asked every five minutes until there is one, then every hour; what it means is the script's own to say (sxRtbIn). None: every number is as it was without it. */
   async function table(sp) { if (sp !== 'nba' || !S.sxRtbIn || !S.bdSea || Date.now() - st.race < (st.raceN ? 60 : 5) * 60000) return; st.race = Date.now(); const r = await feed(`/edge/sport/nba/race?season=${S.bdSea('nba')}`); if (r.st === 200) { S.sxRtbIn(r.body); st.raceN = Array.isArray(r.body.games) ? r.body.games.length : 0; } }
   if (o.wait !== false) for (const sp of leagues) await look0(sp, o.fillMs || 120000);
 

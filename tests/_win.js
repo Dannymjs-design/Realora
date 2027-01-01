@@ -1,0 +1,4 @@
+// The projection lab's confirmed ideas (1.103.0 and on), taken out again, for the tests that compare a number with an older version's: they still show that nothing ELSE changed. Each idea is checked in tests/lab_winners_unit.js. A script without them is left alone.
+// All of them stand in one chain round the estimate, and that chain is taken away.
+function noWin(src) { let n = 0; const out = src.replace(/\(\) => ((?:sx(?:Sog|Bat|Wn|Fb4)E\(sel, q, s, part, cw, )+)sxEst0\(sel, q, s, lens, part, cw\)(\)+); \}/, (m, chain, end) => { n++; const k = chain.split('E(').length - 1; if (end.length !== k + 1) throw new Error(`_win.js: ${k} rules, ${end.length} brackets`); return '() => sxEst0(sel, q, s, lens, part, cw)); }'; }); if (!n && /function sxFb4E\(/.test(src) && !src.includes('() => sxEst0(sel, q, s, lens, part, cw)); }')) throw new Error('_win.js: the chain is written another way'); return out; }
+module.exports = { noWin };
