@@ -33,5 +33,10 @@ const speed = sc => new Promise(r => execFile(process.execPath, [path.join(__dir
   await T('2e a catch that is ruled incomplete (the same play, told again) takes the catch and keeps the throw', async () => { const S = await ready(); feed(S, [...old(), play(6, 9000, { 2: { 92: 2, 90: 4 }, 4: { 33: 10, 34: 8 } })]); const a = [val(S, 2, 'rec'), val(S, 4, 'c/att')]; now += 14000; feed(S, [...old(), play(6, 23000, { 2: { 92: 1, 90: 4 }, 4: { 33: 10, 34: 7 } })]); const b = [val(S, 2, 'rec'), val(S, 4, 'c/att')]; return [J(a) === '[2,"8/10"]' && J(b) === '[null,"7/10"]', [a, b]]; });
   await T('2f a count the box never takes is let go after two and a half minutes, and that man is the box\'s alone for two', async () => { const S = await ready(); feed(S, [...old(), play(6, 9000, { 2: { 61: 7 } })]); const a = val(S, 2, 'car'); now += 140000; await land(S, BOX()); const b = val(S, 2, 'car'); now += 12000; await land(S, BOX()); const c = val(S, 2, 'car'); return [a === 7 && b === 7 && c === null && S.PV.no.size === 1, [a, b, c]]; });
   Date.now = RN;
+  /* ---- 3 */
+  const fin = { sport: 'soccer', place: 'b', away: true, lead: 0, seconds: 900, end: 300000, late: 100000 }, [late, never] = await Promise.all([speed(fin), speed({ ...fin, late: 500000 })]);
+  await T('3a a corner that comes into Real\'s box 100 s after the final stands on the page five minutes after it, of one box more (before: never)', async () => [late.fin > 295 && late.fin < 345 && late.after === 2, [late.fin, late.after]]);
+  await T('3b …once: nothing is asked after that', async () => [never.after === 2, never.after]);
+  // (a saved line's game: its first look again is five minutes after the final too: v266_stat_changes_unit, 4a and 4a2)
   done();
 })();
