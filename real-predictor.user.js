@@ -16946,7 +16946,7 @@
    *  reading), so every draw of the game on screen in play looks at them whichever tab is open → { tot, mar } (the tracker's numbers) or
    *  null. (Review: the look goes into the trend's tab memory alone — pjSee's trdOnly —, never pjhist's stored record: that stays the cards'
    *  and the tiles' own looks, as before; memoised per game state as ladSt is.) */
-  const trdGnMem = { sig: '', v: null };
+  const trdGnMem = { sig: '', v: null }, ppHook = { d: null }; // (ppHook.d, 1.110.0: by how much the total and the margin that are said stand off the tracker's own)
   function trdGameNums() {
     try {
       const g = cur.game, sp = cur.sport; if (!g || !isLive(g) || playedOut(g) || INDIVIDUAL.has(sp) || sp === 'golf' || !cur.preds) return null;
@@ -16958,7 +16958,7 @@
       const one = t => { let st = null; try { st = anchorLive(trackPick(t, false, rl, g, cur.liveBox), t); } catch { st = null; } if (!st || st.done || !st.nums) return null; const n = { ...st.nums, pj: 1 }; try { n.bk = bandKey(t, false, rl); n.wk = bandWide(t, false, rl) || n.bk; } catch { return null; } pjSee(n, Date.now(), { trdOnly: true }); return n; };
       const tot = one({ market: 'Total', pick: `Under ${far}`, team: 'game', counts: 'score', confidence: 50, reason: '' });
       const mar = A ? one({ market: 'Spread', pick: `${A} +${far}`, team: A, counts: 'score', confidence: 50, reason: '' }) : null;
-      const v = { tot: tot || null, mar: mar && mar.kind === 'margin' ? mar : null }; { const K = (() => { try { return sxTrkOn(sp); } catch { return null; } })(); if (K && K.dt && v.tot) v.tot = { ...v.tot, more: v.tot.more + K.dt }; if (K && K.dm && v.mar) v.mar = { ...v.mar, more: v.mar.more - K.dm }; } /* (1.110.0: the path is the one of the numbers the tiles say; the margin here is the away side's) */ trdGnMem.sig = sig; trdGnMem.v = v;
+      const v = { tot: tot || null, mar: mar && mar.kind === 'margin' ? mar : null }; { let d = null; try { d = ppHook.d && ppHook.d(sp); } catch { d = null; } if (d && v.tot) v.tot = { ...v.tot, more: v.tot.more + d[0] }; if (d && v.mar) v.mar = { ...v.mar, more: v.mar.more - d[1] }; } /* (1.110.0: the path is the one of the numbers the tiles say; the margin here is the away side's) */ trdGnMem.sig = sig; trdGnMem.v = v;
       if (v.tot) ppSee('t', v.tot); if (v.mar) ppSee('m', v.mar); // (1.69.0 (i): the path the tiles draw — ppSee)
       return v;
     } catch { return null; }
@@ -20881,9 +20881,7 @@
     const o = up(L + d / 2), w = up(L - d / 2); return o == null || w == null ? null : out(o, w - o, 1 - w);
   }
   /** …the game on screen, kept while it stands; and another: rl its reading, or [away, home, the model's kept rates], what it was projected to; tb: its side boxes. */
-  let sxTrkOn = sp => { const N = sxPjNow(sp); return !N || !N.live ? null : N.tk !== undefined && N.tkr === sxStOff() ? N.tk : (N.tkr = sxStOff(), N.tk = sxStOn(sp, N, sxTrk(N.rl, f => sxPerLend(N, () => sxLend(sp, f)), () => (N.lv() || {}).fin))); };
-  /** (1.110.0) …its total and margin standing their ground, from what was projected before the game. */
-  function sxStOn(sp, N, T) { const g = N.g, P = N.rl.pred.projected_points, C = P && sxEnClk(sp, hmGame(g, sp)); return C ? sxStTwo(sp, String(g.id), T, [+P.away, +P.home], [+g.awayTeamScore || 0, +g.homeTeamScore || 0], C.f, C.ot) : T; }
+  let sxTrkOn = sp => { const N = sxPjNow(sp); return !N || !N.live ? null : N.tk !== undefined ? N.tk : (N.tk = sxTrk(N.rl, f => sxPerLend(N, () => sxLend(sp, f)), () => (N.lv() || {}).fin)); };
   /** Whether a reading made before the game (x) still has these two numbers, w [away, home]. */
   const sxTrkIs = (x, w) => { const P = x && !x.live && x.pred && x.pred.projected_points; return !!P && Math.abs(+P.away - w[0]) + Math.abs(+P.home - w[1]) < 0.02; };
   function sxTrkOf(sp, G, rl, tb) { if (Array.isArray(rl)) rl = { sxm: 1, sport: sp, kind: 'pre', at: 1, live: null, frac: 1, fracRaw: 1, names: { a: [G.awayTeam.key || 'A'], h: [G.homeTeam.key || 'H'] }, ...(rl[2] ? { mk: rl[2] } : {}), pred: { projected_points: { away: rl[0], home: rl[1] } } }; return sxTrk(rl, f => sxLend(sp, () => bglLend(`${sp}:${G.id}`, G, tb ? { gameBoxScore: { teamBoxScores: tb } } : null, {}, rl, f)), () => (projLive(rl) || {}).fin); }
@@ -25259,6 +25257,8 @@
     const a = Math.max(+sc[0], (t - m) / 2), h = Math.max(+sc[1], (t + m) / 2), dt = a + h - t0, dm = h - a - m0; if (Math.abs(dt) < 1e-9 && Math.abs(dm) < 1e-9) return { ...T, dt: 0, dm: 0 }; const p0 = T.p, by = (hm, s, lens) => (s.key === 'tot' ? -dt : s.key === 'mar' ? (hm ? dm : -dm) : s.key === SX_FAMSC[sxFam(sp)] ? -(dt + (hm === (lens !== 'against') ? dm : -dm)) / 2 : 0);
     const p = p0 && HOOPS.has(sp) ? Object.assign((hm, s, lens, L) => (!numOk(L) || (s.key === 'mar' && !+L) ? p0(hm, s, lens, L) : p0(hm, s, lens, +(+L + by(!!hm, s, lens)).toFixed(2))), p0.wpl ? { wpl: p0.wpl } : {}) : p0; return { ...T, a, h, ...(p ? { p } : {}), dt, dm };
   }
+  /** …the game on screen as the tracker has it (g: its row), from what was projected before it. */
+  function sxStOn(sp, g) { const T = sxTrkOn(sp), N = T && sxPjNow(sp), P = N && N.rl.pred.projected_points, C = P && sxEnClk(sp, g); return C ? sxStTwo(sp, String(g.id), T, [+P.away, +P.home], [+g.a.sc || 0, +g.h.sc || 0], C.f, C.ot) : T; }
   /** Where a player's number is on track to end, from the number before the game and tonight's play → sxEst's answer in play { v (the middle; a yes / no's: its chance), v0: the number before it, live: 1, has, lean, clear, p, by: 'est', s, n, … ; past: 1 what they have is over the line already, off: 1 no more tonight; 1.84.20: nx: 1 that part hasn't begun, lg: 1 from the league's usual for the position (too few games of
    *  their own), 2 from tonight alone } | null: no number before the game, no way to say. o: tonight { has: what the player has (in the part asked about), tot: in the whole game, nx: the part is still to come, f: the share of regulation gone, el: its minutes, left: minutes still to play, per, ot, sc: [the side's points, the other's], m: the minutes played, use: the tries { patt, car, tgt | outs, pc }, side: the side's,
    *  lead: 1 threw last (is in goal, is pitching), -1 someone else, pf, s5: started, fl: on the floor now (1 or 0; the NBA's and the WNBA's), on, off, out, bf: the share of the side's innings batted, x: the box row, own: { o, n } what they usually add from here to the end of that part } (sxEnOf). q.pre: another number from before the game to go from (a reading's), of what is asked. It reads nothing and changes nothing. */
@@ -26533,9 +26533,10 @@
   /** Whether the tables held of a game's two sides were read before it began: only then does what they give say something of a game that is over. */
   const hmMtOld = g => { const T = [g.a.id, g.h.id], P = g.sp === 'soccer' ? [[g.lg, 'all']] : HM_MT[g.sp] || []; return T.every(id => P.some(p => { const e = hmMt().get(hmMtKey(g.sp, g.sn, p)); return e && e[1][id] && e[0] <= g.t; })); };
   /** What a game is projected to come to → { tot, mar (the home side's), by: 'reading' | 'model', n, now: 1 where it is on track for now, tb: 1 out of the tables, inG: 1 a reading made in play } | null. The game on screen in play: on track for, as its own page has it. Over: what was projected before it began, or nothing. */
+  ppHook.d = sp => { const K = cur.game ? sxStOn(sp, hmGame(cur.game, sp)) : null; return K ? [K.dt || 0, K.dm || 0] : null; }; // (1.110.0)
   const hmMdlM = new Map(); function hmMdl(g) {
     if (!g || g.st === 3) return null; if (mmEs(g.id)) return mmMdl(g); const sp = g.sp, key = `${sp}:${g.id}`, fin = g.st === 2, on = !fin && !!cur.game && cur.sport === sp && String(cur.game.id) === g.id;
-    if (on) { const sel = { k: 't', sp, id: g.h.id, n: g.h.n, key: g.h.k, tid: g.h.id }, of = stat => { try { return sxProjOf(sel, { stat, lens: 'game', part: 'full' }); } catch { return null; } }, K = sxTrkOn(sp), t = K ? null : of('tot'), m = K ? null : of('mar'); if (K) return { tot: K.a + K.h, mar: K.h - K.a, by: K.by, n: 0, now: 1, p: K.p }; if (t && m) return { tot: t.v, mar: m.v, by: t.src === 'model' ? 'model' : 'reading', n: 0 }; }
+    if (on) { const sel = { k: 't', sp, id: g.h.id, n: g.h.n, key: g.h.k, tid: g.h.id }, of = stat => { try { return sxProjOf(sel, { stat, lens: 'game', part: 'full' }); } catch { return null; } }, K = sxStOn(sp, g), t = K ? null : of('tot'), m = K ? null : of('mar'); if (K) return { tot: K.a + K.h, mar: K.h - K.a, by: K.by, n: 0, now: 1, p: K.p }; if (t && m) return { tot: t.v, mar: m.v, by: t.src === 'model' ? 'model' : 'reading', n: 0 }; }
     const ai = svrPts(sp, g.id), e = null, pp0 = e && Array.isArray(e.pp) ? e.pp : null, inG = !!pp0 && Object.keys(e.sl || {}).some(k => k !== 'pre'), pp = fin && inG ? null : pp0, fl = FL_SPORTS.has(sp) ? flEntry(key) : null, sig = `${ai ? `${ai.a}|${ai.h}` : ''}|${pp ? `${e.at}|${pp}` : ''}|${fl && fl.x ? fl.ok || 1 : 0}|${HM.mv}|${g.sn}|${g.lg}|${fin}|${g.t}`, was = hmMdlM.get(g.id); if (was && was.sig === sig) return was.v; let v = null;
     if (pp) v = { tot: pp[0] + pp[1], mar: pp[1] - pp[0], by: 'reading', n: 0, ...(inG ? { inG: 1 } : {}) }; else if (FL_SPORTS.has(sp) && !(fin && (pp0 || !hmMtOld(g)))) try {
       const ask = x => { const m = sxLend(sp, () => flModel(sp, { x, ok: -1 }, { id: g.id, season: x.s, status: 'scheduled', awayTeamId: x.t[0], homeTeamId: x.t[1], awayTeam: { key: g.a.k }, homeTeam: { key: g.h.k } })), p = hmMdPre(m); if (p) p.mk = mdlKeep(m, sp); return p; }, own = fl && fl.x && Array.isArray(fl.x.t) && String(fl.x.t[1]) === g.h.id ? ask(fl.x) : null, T = own ? null : hmMtX(g), p = own || (T && ask(T.x));
