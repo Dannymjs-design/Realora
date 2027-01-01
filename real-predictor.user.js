@@ -7481,7 +7481,7 @@
   }
   const ENW_MEMO = new Map();
   const ENW_LENT = new Map(), NHQ_LENT = new Map(); // (1.109.0: the walks a page of Stats asks for, kept by themselves. sxLend puts every memory back as it found it, so a page's walks were forgotten as soon as it had its number: the same few were walked again at every draw, a quarter of a second of it on a slow computer. They hang on their key and on constants alone; the tracker's own memory stays as its own sums left it)
-  const enwM = () => (sxLent ? ENW_LENT : ENW_MEMO), nhqM = () => (sxLent ? NHQ_LENT : NHQ_MEMO);
+  const ENW_AT = { lent: false }, enwM = () => (ENW_AT.lent ? ENW_LENT : ENW_MEMO), nhqM = () => (ENW_AT.lent ? NHQ_LENT : NHQ_MEMO); // (lent: sxLend is at it)
   /* 1.70.1 (n), N4b of its re-review — the walks are kept by the whole second they are walked from (ENW_MEMO, NHQ_MEMO), so they are
    * walked at that second: a made-up game's fractional moment (scalpPlan's bisect, a stop point's checkpoint) walked at 312.4 s and kept
    * under 312 moved the live card's price at 312 s by what had been asked before it (up to 1.2e-3). The time left and a power play's
@@ -20825,7 +20825,7 @@
     if (sxLent) return fn();
     const deep = [partSeen, gridMem, floorMem, rbMem, fdMem, saEv, ejMem, csMem, bpMem, lgsMem, otZMem], flat = [benchMem, otRegSeen, raceSeen, saBd, saMem, partBoxes, ENW_MEMO, NHQ_MEMO, foulGFMemo, gridDrivesMemo, lvlMemo, lvlOtMemo, lvlTickMemo, tsLenMemo, xiMemo, woMemo, xjMemo, xvMemo, lrnMemo, calibTried, diagOnce, flMemo, hoopsLast, omLoaded, omDirty, sdMemo];
     const was = [...deep, ...flat].map(M => [M, [...M]]), tally = { ...csTally }, cv = Object.keys(HOOPS_CV), let0 = [bpCutMemo, csLiftMemo, fdCutMemo, betIndex, whoMemo, csRecMemo, otZN, saStore, nhlSeen, omSaved, cvMemo, cvN], back = [];
-    sxLent = true; diagMute++;
+    sxLent = ENW_AT.lent = true; diagMute++;
     try {
       for (const M of deep) for (const [k, v] of [...M]) M.set(k, sxDeep(v));
       csTally.usedIds = new Set(tally.usedIds); saStore = sxDeep(saStore); nhlSeen = sxDeep(nhlSeen); omSaved = Date.now(); // (1.79.0: an ask is never what puts the bench clocks in storage)
@@ -20839,7 +20839,7 @@
       for (const [M, L] of was) { M.clear(); if (M instanceof Set) for (const x of L) M.add(x); else for (const [k, v] of L) M.set(k, v); }
       Object.assign(csTally, tally); for (const k of Object.keys(HOOPS_CV)) if (!cv.includes(k)) delete HOOPS_CV[k];
       [bpCutMemo, csLiftMemo, fdCutMemo, betIndex, whoMemo, csRecMemo, otZN, saStore, nhlSeen, omSaved, cvMemo, cvN] = let0;
-      diagMute--; sxLent = false;
+      diagMute--; sxLent = ENW_AT.lent = false;
     }
   }
   /** Which row of which reading a card is → { at (the reading's time), k ('p' a player's | 't' a team's), g (1: the panel's own lines), i, m (its market), al (its safer line shown) } | null — for sxProjOf's q.card, small enough for a page's address. */
