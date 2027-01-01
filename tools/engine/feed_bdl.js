@@ -198,7 +198,9 @@ function playsOf(sp, gid, list) {
   }
   return { plays: out };
 }
-async function feedOf(sp, gid, bdl) { if (!LG[sp] || !LG[sp].plays || sp !== 'nba') return undefined; const P = await bdl(`${LG[sp].front}plays?game_id=${gid}`, { ttlMs: FOREVER }); return P && Array.isArray(P.data) ? playsOf(sp, gid, P.data) : null; }
+/** Their list of a game's plays is whole once it says the game ended. One that was read while the game was on (for who is on the floor) is not: it is asked for once more, six hours old at the most, and until a whole one comes there is no feed (503: asked again another time). */
+const wholeGame = P => !!P && Array.isArray(P.data) && P.data.some(p => /^end game$/i.test(String(p.type || '').trim()) || /^end of game$/i.test(String(p.text || '').trim()));
+async function feedOf(sp, gid, bdl) { if (!LG[sp] || !LG[sp].plays || sp !== 'nba') return undefined; const path = `${LG[sp].front}plays?game_id=${gid}`; let P = await bdl(path, { ttlMs: FOREVER }); if (P && !wholeGame(P)) P = await bdl(path, { ttlMs: 6 * 3600e3 }); return wholeGame(P) ? playsOf(sp, gid, P.data) : null; }
 
 async function feed(realPath, bdl) {
   const p = String(realPath || ''), ok = b => (b ? { st: 200, body: b } : { st: 503, body: null }); let m;
