@@ -48878,7 +48878,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** What tonight still needs read for this view (sxNwGo asks: once a minute at most, and no more once it has told) → s3Need's | null. */
   function lapNeed(sel) {
-    if (!sel || !HOOPS.has(sel.sp) || s3Off(sel.sp)) return null; const N = lapNowF(sel); if (!N || !N.un) return null; const S = s3Need(N.Y, N.tid, 1), X = sxNwH(N.Y).pl.get(S.p), u = N.pc.filter(x => x[2] === 'un').pop()[1]; if (sxGsNo(X) || (N.over && sxHeld(S.p))) return null;
+    if (!sel || !HOOPS.has(sel.sp) || s3Off(sel.sp)) return null; const N = lapNowF(sel); if (!N || !N.un) return null; const S = s3Need(N.Y, N.tid, 1), X = sxNwH(N.Y).pl.get(S.p), u = N.pc.filter(x => x[2] === 'un').pop()[1]; if (sxGsNo(X) || (N.over ? !!sxHeld(S.p) : !!X && Date.now() - X.ask < SX_NW_PL) /* (asked within the minute: what else the page waits for goes first) */) return null;
     if (X && X.sum && !X.err) { const K = lapNowLn(N.Y, N.row, N.tid); if (!K || K.to >= u - LAP_FLG || 60 * X.gm >= u + 300) return null; } return S; /* (its plays may run a minute behind the box: then once more) */
   }
   /* ---- 1.98.0 — the race: minutes on the floor (end) */
