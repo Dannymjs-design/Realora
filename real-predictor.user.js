@@ -48767,6 +48767,174 @@ Answer with the JSON object described by the response format.`;
   /* ---- Feedback batch — a side's box numbers by the part (end) */
   /* ---- 1.78.0 — when it came in (end) */
   /* ---- 1.98.0 — the race: engine (the owner, Dec 31 2026: ""Race against himself" is very underrated: I used it to hold a line when the live projection was wrong") */
+  /* Tonight's number as the game goes, against how the same number grew in each of his — or a side's — newest 20 games. A research view only: it moves no projection, line or lean, is stored nowhere and sent nowhere (lapQuote's words are made for the Saved list and for Edge, from Real's box alone).
+   * A game stands in it only where its plays come to the box's own number (sxWhPl, sxWhBx, sxTmWh: "When it came in"'s own ways); a play with no clock is never placed by guess (that game is left out, and said); what Real's plays date only "by his next play" stands at that play (by: 1).
+   * x runs from 0: seconds of the game on a clock (an overtime after regulation, each its own length), steps where a sport has none (lapStep, the block after this one), minutes on the floor for q.lap.ax 'm' (lapMins, the block after that).
+   * The filters of its own (q.lap): st 's' started / 'b' off the bench (Real marks a start in the NBA and the WNBA only); mg 'c' a close game / 'b' a one-sided one, by the final margin (LAP_MG, a sport); bb '1' the second night of a back-to-back / '0' not (basketball and hockey: by his side's schedule where this tab holds it, else his own log's days).
+   * What it reads (lapAsk, through sxWhAsk: the explorer's own pool, gaps, holds and memory, none in a hidden tab, none where the plays are held, nothing twice), once the page's own reads are in and he has stayed SX_WH_MS:
+   *   a player's points, baskets, threes, free throws, rebounds, assists, steals, blocks, turnovers and their sums; a skater's goals, shots, hits, blocks, takeaways, faceoffs; a runner's or a receiver's yards, carries, catches, touchdowns; soccer's goals, shots, shots on target, assists: his own plays of a season, 1 GET a season on the page (2 where the twenty games are of two seasons)
+   *   a passer's, a goalie's, a card's, an NHL player's points and assists, and a side's other counts: a game's own plays, the newest 10 first (10 GETs at most), the other 10 once those are in
+   *   a side's score, what it allows and both sides' total: a game's box, 20 GETs at most (the page's chart holds most of them already)
+   * Tonight: the plays held, then every count Real's box showed while the page was open, each kept as a moment of its own (lapSn, tab memory); a count the plays have and the box hasn't yet is drawn and marked (now.pv) and is in no count, quote or flag. */
+  const LAP_N = 20, LAP_MIN = 8 /* (the study, Jan 1 2027: nothing is said from under 8 games) */, LAP_LK = 5, LAP_FL = { n: 10, k: 0.7, p: 65, ms: /^(?:pts|reb|ast|3pm|pra|pr|pa|ra)$/ } /* (lapFlag's rule, measured on 795 NBA games and once more on 398: never tuned here) */, LAP_MG = { hoops: [5, 15], grid: [8, 17], nhl: [1, 3], soccer: [1, 3], bb: [2, 5] }, LAP_BB = /^(?:nba|wnba|ncaam|ncaaw|nhl)$/;
+  const lapOtL = (sp, post) => (sp === 'ncaaf' ? 60 /* (no clock: an overtime is one step) */ : ((post && { nhl: 20, nfl: 15 }[sp]) || OT_MIN[sp] || 5) * 60), lapFam = sp => sxFam(sp) || '';
+  /** A moment of the plays (period * 10000 + seconds gone) → x in seconds of the game | null: no clock says it | Infinity: after everything (a shoot-out). */
+  function lapX(sp, c, post) {
+    const R = REG_PERIODS[sp] || 4, U = SX_CLEN[sp], p = Math.floor(c / 10000), e = c % 10000, o = lapOtL(sp, post); if (p >= 90) return Infinity; if (p < 1) return 0;
+    if (p > R) { const b = R * U + (p - R - 1) * o; return e >= SX_NOC - 1 || sp === 'ncaaf' ? b + o : b + Math.max(0, Math.min(o, o - (SX_OTL - e))); }
+    return e === SX_NOC ? null : (p - 1) * U + (e === SX_NOC - 1 ? U : Math.min(e, U));
+  }
+  /** A growth (sxWhGrow's) → { P: [[0, 0], [x, v], …], ot: overtimes played, by: 1 some of it stands at his next play } | null: a play of it has no clock. pe: the last period Real says it went to. lax: tonight's — a play with no clock is passed over, not the game. */
+  function lapCv(sp, S, post, pe, lax) {
+    const R = REG_PERIODS[sp] || 4, hi = R * SX_CLEN[sp], o = lapOtL(sp, post), P = [[0, 0]]; let ot = Math.max(0, (pe || 0) - R), by = 0, so = null;
+    for (const r of S) { const p = Math.floor(r[0] / 10000); if (sp === 'soccer' && p > R && p < 90) continue; /* (extra time is in no number of the match) */ if (p > R && p < 90) ot = Math.max(ot, p - R); const x = lapX(sp, r[0], post); if (x == null) { if (lax) continue; return null; } if (x === Infinity) { so = r[1]; continue; } if (r[2] > 0) by = 1; const l = P[P.length - 1], at = Math.max(x, l[0]); if (at === l[0]) l[1] = r[1]; else P.push([at, r[1]]); }
+    if (sp === 'soccer') ot = 0; if (so != null) { ot = Math.max(ot, 1); const e = hi + ot * o, l = P[P.length - 1]; if (l[0] >= e) l[1] = so; else P.push([e, so]); } return { P, ot, by };
+  }
+  /** The value of a path at x (steps: what stood there). */
+  function lapAt(P, x) { if (!P || !P.length) return 0; let a = 0, b = P.length - 1; if (x < P[0][0]) return 0; while (a < b) { const m = (a + b + 1) >> 1; if (P[m][0] <= x) a = m; else b = m - 1; } return P[a][1]; }
+  const lapQ = (L, f) => { if (!L.length) return null; const S = [...L].sort((a, b) => a - b), i = (S.length - 1) * f, a = Math.floor(i), b = Math.ceil(i); return +(S[a] + (S[b] - S[a]) * (i - a)).toFixed(2); }, lapMid = L => ({ med: lapQ(L, 0.5), lo: lapQ(L, 0.25), hi: lapQ(L, 0.75) });
+  /** The axis of a clock → the contract's ax. end: with the longest overtime drawn. */
+  function lapAxis(sp, ots, post) {
+    const R = REG_PERIODS[sp] || 4, U = SX_CLEN[sp], hi = R * U, o = lapOtL(sp, post), end = hi + ots * o, q = ['1st', '2nd', '3rd', '4th'], long = i => `${q[i] || `${i + 1}th`}${R === 2 ? ' half' : sp === 'nhl' ? ' period' : ''}`, sh = i => `${R === 2 ? 'H' : sp === 'nhl' ? 'P' : 'Q'}${i + 1}`, mm = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+    const seg = Array.from({ length: R }, (_, i) => [i * U, (i + 1) * U, long(i), sh(i)]); for (let i = 0; i < ots; i++) seg.push([hi + i * o, hi + (i + 1) * o, ots > 1 ? `${sxOrd(i + 1)} overtime` : 'overtime', ots > 1 ? `OT${i + 1}` : 'OT', 1]);
+    const say = x => { x = Math.round(+x || 0); if (x <= 0) return 'the start'; if (x >= end) return 'the end'; if (x >= hi) { if (x === hi) return 'the end of regulation'; const i = Math.floor((x - hi) / o), r = o - ((x - hi) % o); return sp === 'ncaaf' || r === o ? `after ${i > 0 || r === o ? `${i + (r === o ? 0 : 1)} overtime${i + (r === o ? 0 : 1) > 1 ? 's' : ''}` : 'overtime'}`.replace('after overtime', 'in overtime') : `${mm(r)} in ${ots > 1 ? `the ${sxOrd(i + 1)} ` : ''}overtime`; }
+      const i = Math.floor(x / U), r = x % U; if (!r) return R % 2 === 0 && i === R / 2 ? 'half-time' : `the end of the ${long(i - 1)}`; return sp === 'soccer' ? `${Math.floor(x / 60)}'` : `${mm(U - r)} in the ${long(i)}`; };
+    return { kind: 'clock', hi, end, cuts: seg.slice(1).map(s => [s[0], s[3]]), seg, say, per: 'minute', u: 60 };
+  }
+  /** Which of the new filters a game is under → { st: 's' | 'b' | '', mg: 'c' | 'b' | 'm' | '', bb: '1' | '0' | '' } ('' not known). raw: his log's own row; days: the days his side played (lapDays). */
+  const lapDn = g => (g && g.y && /^\d+\/\d+$/.test(g.d || '') ? Math.round(Date.UTC(+g.y, +g.d.split('/')[0] - 1, +g.d.split('/')[1]) / 864e5) : null);
+  function lapFl(sp, team, g, raw, days) {
+    const m = /^(\d+)-(\d+)$/.exec(g.sc || ''), T = LAP_MG[lapFam(sp)], d = m ? Math.abs(+m[1] - +m[2]) : null, n = lapDn(g);
+    return { st: !team && /^w?nba$/.test(sp) && raw ? (raw.sta ? 's' : 'b') : '', mg: d == null || !T ? '' : d <= T[0] ? 'c' : d >= T[1] ? 'b' : 'm', bb: LAP_BB.test(sp) && days && n != null ? (days.has(n - 1) ? '1' : '0') : '' };
+  }
+  /** The days a side played, by season → a Set of day numbers | null: neither its schedule nor (a player's) log is here. */
+  function lapDays(sel, team, lists) {
+    const M = new Map(), of = (tid, sea) => { const k = `${tid}|${sea}`; if (M.has(k)) return M.get(k); const S = tid && sea ? sxHeld(sxPathSch(sel.sp, tid, sea)) : null, L = S && Array.isArray(S.g) ? S.g : !team ? ((lists.find(l => String(l.sea) === String(sea)) || {}).g || []).filter(g => !g.tid || !tid || g.tid === tid) : null, D = L && L.length ? new Set(L.map(lapDn).filter(x => x != null)) : null; M.set(k, D); return D; };
+    return (g, raw) => of(team ? String(sel.id) : String((raw && raw.tid) || g.tid || sel.tid || ''), g.sea);
+  }
+  /** Why a number has no race ('' it has one). */
+  function lapWhy(sel, st, team, W) {
+    const k = st.key, lb = String(st.label || k).toLowerCase(); if (st.kind === 'bin') return 'A yes or no is not counted up through a game, so it has no race.'; if (st.kind === 'spread' || st.sgn || k === 'pm') return k === 'pm' ? 'Real\'s plays don\'t time minutes or plus / minus.' : 'A margin goes up and down, so it has no race.';
+    if (SX_RT[k] || /%/.test(String(st.short || '') + lb)) return 'A percentage is not counted up through a game, so it has no race.'; if (/^(?:min|toi|mins)$/.test(k)) return 'Real\'s plays don\'t time minutes or plus / minus.'; if (SX_LGP[k]) return 'A longest one is a best, not a count, so it has no race.';
+    if (!team && mmEs(sel.id) && MM_NT.test(k)) return `Nothing times ${lb} for this player.`; return W ? '' : `Real's plays don't time ${lb}.`;
+  }
+  /** Is a filter on that "his last 20" doesn't have (the race's own, the page's venue, opponent, teammate)? And the page's question without them: what every quote and the note stand on (the study: filters made the count worse, they are there to look at). */
+  const lapFilt = q => { const F = (q && q.lap) || {}; return !!(F.st || F.mg || F.bb || (q.venue && q.venue !== 'all') || (q.opp && q.opp !== 'all') || q.wo || q.wo2); }, lapPlainQ = q => ({ ...q, lap: { ax: (q.lap || {}).ax || '' }, venue: 'all', opp: 'all', wo: null, wo2: null, seaH: undefined });
+  const lapMs = new WeakMap(), lapSn = new Map(), lapSt = { k: '', t: 0, T: 0, on: 0, all: 0 };
+  /** The race of a page's number → L (RACE.md's contract; more than it names: ax.seg [[x0, x1, words, short, overtime?]], ax.per / ax.u (what a pace is said by), flt { st, bb: the filter can be told here, mg: [close at most, one-sided from], n: how many of the page's games each chip holds }, tot: the page's games under every filter, a past game's e (its end) and by, now.pv / gone / un / brk, ots, cost { n, more }).
+   *  o: { line, side, proj: the strip's own number { v, by } | null } where the page's q doesn't hold them. It draws nothing and asks for nothing but lapAsk's reads. */
+  function lapOf(sel, q, o) {
+    q = q || {}; o = o || {}; if (!sel || sel.id == null || !sel.sp) return null; const sp = sel.sp, team = sxTeamSel(sel), id = String(sel.id), lens = team && sp !== 'ufc' ? (/^(?:against|game)$/.test(q.lens) ? q.lens : 'for') : null;
+    const ser = sxSeries(sel, { ...q, part: 'full', cw: null, mn: null }), pos = team ? '' : sel.pos || sxPosOf.get(`${sp}:${id}`) || '', st = sxStatBy(sp, team ? 't' : 'p', lens, ser.stat || q.stat, pos); if (!st) return null;
+    const filt = !o.plain && lapFilt(q); if (o.plain) q = lapPlainQ(q); const F = q.lap || {}, line = o.line !== undefined ? o.line : sxOk(q.line) ? +q.line : null, side = (o.side || q.side) === 'u' ? 'u' : 'o', clock = !!SX_CLEN[sp] && !SX_SOLO.has(sp) && !(typeof esEs === 'function' && esEs(id)), mins = F.ax === 'm' && clock && !team && HOOPS.has(sp) && typeof lapMins === 'function';
+    const U = sxWhU(sp, st.key, team, st.pos === 'P'), many = U[2] || String(st.label || '').toLowerCase(), unit = [/^one (?!basket|score)/.test(U[1]) && U[0] === 1 ? U[1].replace(/^one /, '') : many.replace(/s$/, ''), many];
+    let now = null; try { now = lapNow(sel, q, st, lens, team, clock, mins); } catch { now = null; }
+    const nk = now ? [now.gid, now.v, now.pv || 0, now.over, now.gone || 0, now.P.length].join() : '', fk = JSON.stringify([st.key, st.pos || '', lens, mins ? 'm' : '', F.st || '', F.mg || '', F.bb || '', now ? now.gid : '', now ? now.ot : 0, typeof S3 === 'object' ? S3.nn : 0]);
+    let M = lapMs.get(ser); if (!M) lapMs.set(ser, (M = new Map())); let B = M.get(fk); if (!B) { if (M.size > 8) M.clear(); B = lapPast(sel, q, ser, st, lens, team, clock, mins, now); M.set(fk, B); }
+    let PL = null; if (filt && B.can) { try { PL = lapOf(sel, q, { line, side, proj: null, plain: 1 }); } catch { PL = null; } if (PL && !B.G2) { const has = new Set(B.G.map(g => g.gid)); B.G2 = [...B.G, ...PL.G.filter(g => !has.has(g.gid))]; B.n32 = [...B.n3, ...PL.n3.filter(g => !has.has(g.gid))]; B.nf2 = [...B.nf, ...PL.nf.filter(g => !has.has(g.gid))]; B.pend2 = B.pend + PL.pend; } }
+    let proj = o.proj !== undefined ? o.proj : null; if (o.proj === undefined && B.can && typeof sxEst === 'function') { if (B.pk !== nk || B.pj === undefined) { B.pk = nk; try { const e = sxQuiet(() => sxEst(sel, { ...q, stat: st.key, lens, part: 'full', cw: null })); B.pj = e && sxOk(e.v) && !e.ld ? { v: +e.v, by: e.by || '', ...(line != null && sxOk(q.line) && +q.line === line && e.p >= 0 && e.p <= 1 && !e.yn ? { p: Math.round(100 * (+e.v > line ? e.p : 1 - e.p)) } : {}) } : null; } catch { B.pj = null; } } proj = B.pj; }
+    const a = B.can && !o.plain ? lapAsk(sel, B) : null, L = { can: B.can, no: B.no, sp, team, lens, st, unit, up: B.up, ax: B.ax, past: B.past, of: B.of, tot: B.tot, miss: B.miss, flt: B.flt, by: B.by, ots: B.ots, now: now && B.can ? now : null, nx: now ? null : lapNx(sel), line, side, proj: proj && sxOk(proj.v) ? { v: +proj.v, by: proj.by || '', ...(sxOk(proj.p) ? { p: +proj.p } : {}) } : null, filt: filt ? 1 : 0, ...(o.plain ? { G: B.G, n3: B.n3, nf: B.nf } : {}), pend: B.pend, busy: (a ? Math.min(B.pend2 ?? B.pend, a.busy) + (a.wait ? 1 : 0) : 0) + (ser.st === 'load' ? 1 : 0), bad: (a ? Math.min(B.pend2 ?? B.pend, a.err) : 0) + (ser.st === 'err' ? 1 : 0), cost: a ? { n: a.n, more: a.more } : { n: 0, more: 0 } };
+    if (L.now && L.now.x != null && L.now.x > L.ax.end) L.ax = { ...L.ax, end: L.now.x }; if (PL) { PL.proj = L.proj; L.plain = PL; }
+    if (a && !a.wait && !L.busy && B.pend > 0 && a.err > 0) { const one = k => (k === 1 ? 'game' : 'games'), rest = B.pend - B.po; L.miss = [...L.miss, ...(B.po ? [[B.po, `${B.po} ${one(B.po)}: the plays don't come to the box score`]] : []), ...(rest > 0 ? [[rest, `${rest} ${one(rest)}: the plays could not be read`]] : [])]; } // (asked, and no answer: said, not waited for)
+    return L;
+  }
+  /** The past games' part of it, kept while the page's games and what this tab holds stand (lapMs, by sxSeries' own answer). */
+  function lapPast(sel, q, ser, st, lens, team, clock, mins, now) {
+    const sp = sel.sp, F = q.lap || {}, none = (no, ax) => ({ can: 0, no, up: 1, ax: ax || { kind: clock ? 'clock' : 'step', hi: 0, end: 0, cuts: [], seg: [], say: () => '' }, past: [], of: 0, tot: 0, miss: [], flt: { st: 0, bb: 0, mg: LAP_MG[lapFam(sp)] || null, n: {} }, by: 0, ots: 0, pend: 0, G: [], n3: [], nf: [], W: null });
+    const step = !clock, W = step ? null : sxWhOf(sp, st, team, st.pos === 'P', 'full'); if (step && typeof lapStep !== 'function') return none('This sport has no race yet.');
+    const no = step ? (typeof lapNo === 'function' ? lapNo(sel, st) || '' : '') : lapWhy(sel, st, team, W); if (no) return none(no);
+    const G0 = (ser.games || []).filter(g => g && g.v != null && !g.pd && !g.tn && !(now && String(g.gid) === String(now.gid))), X = !team && !step ? sxWhLists(sel, G0) : { L: [] }; if (!team && !step) { X.day = new Map(); for (const l of X.L) for (const g of l.g) X.day.set(g.gid, g.dy); }
+    const raw = new Map(); for (const l of X.L) for (const g of l.g) if (!raw.has(g.gid)) raw.set(g.gid, g); const dof = lapDays(sel, team, X.L), A = step ? null : sxWhAx(sp, 'full', null, null, 0, team), n = {}, cnt = k => { n[k] = (n[k] || 0) + 1; };
+    const K = G0.map(g => { const r = raw.get(g.gid) || null, fl = lapFl(sp, team, g, r, dof(g, r)); if (fl.st) cnt(fl.st === 's' ? 's' : 'b'); if (fl.mg === 'c') cnt('c'); if (fl.mg === 'b') cnt('bl'); if (fl.bb) cnt(fl.bb === '1' ? 'b2b' : 'nb2b'); return { g, fl, r }; }).filter(x => (!F.st || x.fl.st === F.st) && (!F.mg || x.fl.mg === F.mg) && (!F.bb || x.fl.bb === F.bb));
+    const C = K.slice(0, LAP_N), past = [], mis = { no: 0, off: 0, noc: 0 }, n3 = [], nf = []; let pend = 0, po = 0, ots = now ? now.ot || 0 : 0, by = 0, hiS = 0, cutS = null, up = 1, sayS = null;
+    for (const { g, fl, r } of C) {
+      const post = !!g.post, v = +g.v; let D, P = null, ot = 0, off = null, pf = null, e = 0, gb = 0;
+      try { D = mins ? lapMins(sel, q, g) : step ? lapStep(sel, q, g) : team ? (W.src === 'box' ? sxWhBx(sel, g, st, lens, 'full') : W.tm ? sxTmWh(sel, g, st, lens, A, W) : 'no') : sxWhPl(sel, g, W, X, v); } catch { D = 'no'; }
+      if (D === 'un' || D === 'u3') { pend++; if (D === 'u3') n3.push(g); continue; } if (!D || typeof D === 'string') { mis.no++; continue; }
+      if (mins || step) { P = Array.isArray(D.P) && D.P.length ? D.P : null; if (!P) { mis.no++; continue; } if (Math.abs(P[P.length - 1][1] - v) > 1e-9 && !D.ok) { mis.off++; continue; } e = P[P.length - 1][0]; if (mins) { off = D.off || null; pf = D.pf || null; hiS = Math.max(hiS, Math.ceil(e)); } else { hiS = Math.max(hiS, +D.hi || 0); ot = Math.max(0, e - (+D.hi || e)); if (D.cuts && (!cutS || D.cuts.length > cutS.length)) cutS = D.cuts; if (D.up === -1) up = -1; if (D.say) sayS = D.say; } }
+      else { if (D.un && !team) { pend++; if (D.nf) nf.push(g); continue; } const c = lapCv(sp, D.S || [], post, sxWhPe(sp, g)); if (!c) { mis.noc++; continue; } if (Math.abs(c.P[c.P.length - 1][1] - v) > 1e-9) { if (D.u3) { pend++; po++; n3.push(g); } else mis.off++; continue; } P = c.P; ot = c.ot; if (c.by) by = gb = 1; e = REG_PERIODS[sp] * SX_CLEN[sp] + ot * lapOtL(sp, post); if (typeof lapOff === 'function') { try { off = lapOff(sel, g) || null; } catch { off = null; } } if (typeof lapPf === 'function') { try { pf = lapPf(sel, g) || null; } catch { pf = null; } } ots = Math.max(ots, ot); }
+      past.push({ g, P, v, ot, fl, off, pf, e, ...(gb ? { by: 1 } : {}) });
+    }
+    const one = k => (k === 1 ? 'game' : 'games'), miss = [[mis.off, 'the plays don\'t come to the box score'], [mis.noc, 'a play has no clock'], [mis.no, mins ? 'the plays don\'t say who was on the floor' : step ? 'Real doesn\'t give it step by step' : team && W.src === 'box' ? 'Real\'s box has no score by the clock' : 'Real\'s plays don\'t say when']].filter(x => x[0] > 0).map(([k, w]) => [k, `${k} ${one(k)}: ${w}`]);
+    const post0 = !!(now && now.post), ax = mins ? { kind: 'mins', hi: Math.max(hiS, now && now.x != null ? Math.ceil(now.x) : 0), end: 0, cuts: [], seg: [], say: x => `${Math.round(+x || 0)} min on the floor`, per: 'minute on the floor', u: 1 } : step ? lapStepAx(sp, hiS, past, cutS, sayS) : lapAxis(sp, ots, post0); if (mins) ax.end = ax.hi;
+    return { can: 1, no: '', up, ax, past, of: C.length, tot: K.length, miss, flt: { st: !team && /^w?nba$/.test(sp) ? 1 : 0, bb: LAP_BB.test(sp) && (n.b2b || n.nb2b) ? 1 : 0, mg: LAP_MG[lapFam(sp)] || null, n }, by, ots, pend, po, G: C.map(x => x.g), n3, nf, W, st, lens, clock, mins };
+  }
+  /** A sport with no clock: its axis from what lapStep gave (hi: the steps of regulation; cuts; say). */
+  function lapStepAx(sp, hi, past, cuts, say) {
+    const end = Math.max(hi, ...past.map(p => p.e)), w = BB_SPORTS.test(sp) ? ['inning', 'innings'] : sp === 'tennis' ? ['game', 'games'] : sp === 'golf' ? ['hole', 'holes'] : sp === 'ufc' ? ['round', 'rounds'] : ['map', 'maps'], C = (cuts || []).map(c => [c[0], c[1]]), seg = []; let a = 0; for (const [x, l] of C) { if (x > a) seg.push([a, x, seg.length ? C[seg.length - 1][1] : '', seg.length ? C[seg.length - 1][1] : '']); a = x; } if (C.length && a < hi) seg.push([a, hi, C[C.length - 1][1], C[C.length - 1][1]]);
+    return { kind: 'step', hi, end, cuts: C, seg, say: say || (x => { x = Math.round(+x || 0); return x <= 0 ? 'the start' : `after ${x} ${w[x === 1 ? 0 : 1]}`; }), per: w[0], u: 1 };
+  }
+  /** Tonight, as it stands → the contract's now (ot: overtimes begun; post; pv: what the plays have and Real's box hasn't yet; gone: nothing more to come, gw its words; un: no number of it here; brk: at a break) | null: no game of theirs is on or just over. */
+  function lapNow(sel, q, st, lens, team, clock, mins) {
+    const sp = sel.sp, id = String(sel.id), T = sxTonight(sel, { stat: st.key, lens, part: 'full' }); if (!T || T.s === 'next' || !T.gid) return null; const Y = sxNwY(sel), g = Y && Y.game; if (!g) return null;
+    const over = T.fin || T.s === 'done' ? 1 : 0, post = /post/i.test(String(g.seasonType || '')), base = { gid: String(T.gid), opp: T.opp || '', home: !!T.home, clk: T.clk || '', over, post, ot: 0, off: null, pf: null }; let gone = null; if (!team && !over && typeof plSt === 'function') { try { const s = plSt(sp, id, sel.n || '', g); if (s && (s.k === 'left' || s.k === 'out')) gone = s; } catch { gone = null; } }
+    const v = sxOk(T.v) ? +T.v : null, tg = { tn: 1, gid: base.gid, v, home: base.home, opp: base.opp, sea: +g.season || sel.season || sxSeaOf(sp) || null }, G = gone ? { gone: 1, gw: gone.w || '' } : {};
+    if (!clock || mins) { let D = null; try { D = mins ? lapMins(sel, q, tg) : typeof lapStep === 'function' ? lapStep(sel, q, tg) : null; } catch { D = null; } const P = D && Array.isArray(D.P) && D.P.length ? D.P : [[0, 0]], x = D && D.x != null ? +D.x : P[P.length - 1][0]; return { ...base, ...G, x, v: v ?? (D && D.P ? P[P.length - 1][1] : null), P, off: (D && D.off) || null, pf: (D && D.pf) || null, ...(v == null && !(D && D.P) ? { un: 1 } : {}) }; }
+    const R = REG_PERIODS[sp] || 4, hi = R * SX_CLEN[sp], o = lapOtL(sp, post), per = +g.period || 0, N = over ? null : sxInNow(sp, T); base.ot = sp === 'soccer' ? 0 : Math.max(0, Math.min(8, (per >= 90 ? R + 1 : per) - R)); let x = over ? hi + base.ot * o : N ? lapX(sp, N.c, post) : null; if (x === Infinity) x = hi + Math.max(1, base.ot) * o; if (N && N.brk) base.brk = 1;
+    const k = [sp, base.gid, id, st.key, lens || ''].join('|'); let Sn = lapSn.get(k) || []; const P = [[0, 0]], put = (at, w) => { const l = P[P.length - 1]; at = Math.max(at, l[0]); if (w === l[1]) return; if (at === l[0]) l[1] = w; else P.push([at, w]); };
+    if (v != null) { let S = []; try { S = sxWhTs({ sp, sel, k: team ? 't' : 'p', st, part: 'full', lens, cwk: '\u0001lap' }, { T: { ...T, s: 'done' }, v, z: { g: { sea: tg.sea } }, now: 0 }, sxWhAx(sp, 'full', null, null, 0, team)).S || []; } catch { S = []; } const c = lapCv(sp, S, post, 0, true); for (const [at, w] of c.P) if (x == null || at <= x) put(at, w); }
+    if (x != null && v != null && !over) { while (Sn.length && Sn[Sn.length - 1][0] > x) Sn.pop(); const l = Sn[Sn.length - 1]; if (!l || l[1] !== v) Sn.push([x, v]); lapSn.delete(k); lapSn.set(k, Sn); while (lapSn.size > 60) lapSn.delete(lapSn.keys().next().value); }
+    const e0 = P[P.length - 1][1]; if (v != null) { const x0 = P[P.length - 1][0]; for (const [at, w] of Sn) if (at > x0 && w > P[P.length - 1][1] && w <= v) put(at, w); } // (what Real's box showed after the last play held: each count at the moment this page first saw it)
+    const xe = x ?? P[P.length - 1][0], top = P[P.length - 1][1]; let pv = v != null && top > v ? +(top - v).toFixed(2) : 0; if (v != null && top < v) put(xe, v); if (v != null && T.pv > 0 && v + T.pv > P[P.length - 1][1]) { put(xe, +(v + T.pv).toFixed(2)); pv = +T.pv; }
+    let off = null, pf = null; if (typeof lapOff === 'function') { try { off = lapOff(sel, tg) || null; } catch { off = null; } } if (typeof lapPf === 'function') { try { pf = lapPf(sel, tg) || null; } catch { pf = null; } }
+    return { ...base, ...G, x: xe, v: v ?? (gone ? e0 : null), P, off, pf, ...(pv ? { pv } : {}), ...(v == null && !gone ? { un: 1 } : {}), ...(x == null ? { nox: 1 } : {}) };
+  }
+  /** The next game, from the lookup the page holds (never a read). */
+  function lapNx(sel) { const e = sxEntWas && sxEntWas.key === `${sel.k}:${sel.sp}:${sel.id}` ? sxEntWas.o : null, n = e && e.card && e.card.next; return n && n.gid ? { gid: String(n.gid), opp: n.opp || '', home: !/@/.test(String(n.txt || '').split('·')[0]), t: +n.t || 0 } : null; }
+  /** Its reads, by themselves: as "When it came in" asks for its own (sxWhAsk), every game of the twenty — the newest ten of a passer's, a goalie's or a side's count first, the rest once those are in. → { n, busy, err, more, wait } */
+  function lapAsk(sel, B) {
+    if (!B.W || B.mins || !B.clock || !B.G.length) return null; const o = { s: B.st, part: 'full', lens: B.lens, line: -1e9 /* (every game's plays: a race has no line to pass) */, games: B.G2 || B.G, cs: 0 }, n3 = B.n32 || B.n3, nf = B.nf2 || B.nf, pend = B.pend2 ?? B.pend, dry = () => { const a = sxWhAsk(sel, o, false, true, n3, nf); return { ...a, busy: 0 }; };
+    if (sxStill || !sxOn()) return dry(); const y = lapSt, k = JSON.stringify([sel.k, sel.sp, sel.id, B.st.key, B.lens, o.games.map(g => g.gid).join()]); if (y.k !== k) { y.k = k; y.t = 0; y.on = 0; y.all = 0; try { clearTimeout(y.T); } catch { /* none */ } y.T = 0; }
+    if (!y.on && !pend) return dry(); // (all held: nothing to ask)
+    if (!y.on) { const own = !sxFlyO(); if (!own) y.t = 0; else if (!y.t) y.t = Date.now(); const w = own ? y.t + SX_WH_MS - Date.now() : 1; if (own && w > 0 && !y.T) y.T = setTimeout(() => { y.T = 0; if (y.k === k && !y.on && view.sx) { sxTk++; sxKick(); } }, w + 5); if (w > 0) return { ...dry(), wait: 1 }; y.on = 1; }
+    let a = sxWhAsk(sel, o, !!y.all, false, n3, nf); if (!y.all && !a.busy && a.more > 0) { y.all = 1; a = sxWhAsk(sel, o, true, false, n3, nf); } for (const p of a.use || []) sxUse.add(p); return a;
+  }
+  /** Where tonight's v at x stands among his games at the same x → { a: ahead of, b: behind, l: level with, n, few }. */
+  function lapStand(L, x, v) { let a = 0, b = 0, l = 0; for (const g of L.past) { const w = lapAt(g.P, x), d = (v - w) * (L.up || 1); if (d > 1e-9) a++; else if (d < -1e-9) b++; else l++; } const n = L.past.length; return { a, b, l, n, ...(n < LAP_MIN ? { few: 1 } : {}) }; }
+  const lapWin = (L, end, line = L.line, side = L.side) => (line == null ? null : Math.abs(end - line) < 1e-9 ? 'p' : (side === 'u' ? end < line : end > line) ? 1 : 0);
+  /** From here: tonight's v + what each of his games added after x, against the page's line → the contract's; n: the games decided (a push apart), k: those that win the page's side; ot: how many went to overtime; need: what is still missing (an Under: how many are left to give; -1: it is lost already), won: it is past the line (an Over); left: of regulation (of the overtime on now); pace: need by the axis' unit; end: nothing more comes (over, or he is gone). */
+  function lapFrom(L, x, v, line = L.line, side = L.side) {
+    const ax = L.ax, now = L.now, dead = !!(now && (now.over || now.gone) && x >= (now.x ?? 0) - 1e-9), left = dead ? 0 : x < ax.hi ? ax.hi - x : (ax.seg.find(s => x >= s[0] && x < s[1]) || [0, x])[1] - x, G = [], A = []; let k = 0, push = 0, ot = 0;
+    const need = line == null ? null : side === 'u' ? (v > line + 1e-9 || (dead && lapWin(L, v, line, side) !== 1 && v >= line) ? -1 : Math.max(0, Math.ceil(+(line - v).toFixed(4)) - 1)) : Math.max(0, Math.floor(+(line - v).toFixed(4)) + 1), won = line != null && side !== 'u' && v > line + 1e-9;
+    if (!dead) L.past.forEach((g, i) => { const add = +(g.v - lapAt(g.P, x)).toFixed(2), end = +(v + add).toFixed(2), w = lapWin(L, end, line, side); A.push(add); if (g.ot) ot++; if (w === 'p') push++; else if (w) k++; G.push({ i, add, end, win: w === 1 ? 1 : 0, ...(w === 'p' ? { push: 1 } : {}) }); });
+    const n = G.length - push, u = ax.u || 1; return { n, k, push, ot, need, left, pace: need > 0 && left > 0 ? +(need / (left / u)).toFixed(3) : null, add: A.length ? lapMid(A) : null, G, ...(won ? { won: 1 } : {}), ...(dead ? { end: 1, win: lapWin(L, v, line, side) } : {}), ...(G.length < LAP_MIN ? { few: 1 } : {}) };
+  }
+  /** How wide "about the same number" may be for a stat: one more score of it, or a sixth of where he stands, whichever is more. */
+  const lapTol = (L, v) => Math.max(sxWhU(L.sp, L.st.key, L.team, L.st.pos === 'P')[0], Math.ceil(Math.abs(v) / 6));
+  /** How near his games were to v at x → { tol: the widest allowed, n: how many inside it, near: the five nearest distances }. */
+  function lapNear(L, x, v) { const D = L.past.map(g => Math.abs(lapAt(g.P, x) - v)).sort((a, b) => a - b), tol = lapTol(L, v); return { tol, n: D.filter(d => d <= tol + 1e-9).length, near: D.slice(0, LAP_LK).map(d => +d.toFixed(2)) }; }
+  /** Games like tonight: about the same number at the same point, and how they ended → { tol, n, k, push, G: [{ i, then, end, win }] } | null: fewer than five inside the widest width allowed (lapNear says how near they were). */
+  function lapLike(L, x, v, line = L.line, side = L.side) {
+    const R = L.past.map((g, i) => ({ i, then: lapAt(g.P, x), end: g.v })).map(r => ({ ...r, d: Math.abs(r.then - v) })).sort((a, b) => a.d - b.d || a.i - b.i), cap = lapTol(L, v); if (R.length < LAP_LK || R[LAP_LK - 1].d > cap + 1e-9) return null;
+    const tol = +R[LAP_LK - 1].d.toFixed(2), G = R.filter(r => r.d <= tol + 1e-9).sort((a, b) => a.i - b.i).map(r => { const w = lapWin(L, r.end, line, side); return { i: r.i, then: r.then, end: r.end, win: w === 1 ? 1 : 0, ...(w === 'p' ? { push: 1 } : {}) }; }), push = G.filter(r => r.push).length; return { tol, n: G.length - push, k: G.filter(r => r.win).length, push, G };
+  }
+  /** What he usually adds in each part that is left → [{ lab: 'rest of the 3rd' | '4th' | …, x0, x1, med, lo, hi, n, some }] (regulation's parts; none for minutes on the floor). */
+  function lapLeft(L, x) {
+    const out = []; for (const s of L.ax.seg || []) { if (s[4] || s[1] <= x + 1e-9) continue; const a = Math.max(x, s[0]), A = L.past.map(g => +(lapAt(g.P, s[1]) - lapAt(g.P, a)).toFixed(2)); out.push({ lab: a > s[0] ? `rest of the ${s[2]}` : s[2], x0: a, x1: s[1], ...lapMid(A), n: A.length, some: A.filter(d => d > 0).length }); } return out;
+  }
+  /** His usual path: the middle game at each x, and the middle half → { P, lo, hi, n } (paths of [x, v]). */
+  function lapUsual(L) {
+    if (L.usual) return L.usual; const ax = L.ax, n = L.past.length, X = new Set([0, ax.hi]), st = ax.kind === 'clock' ? ax.hi / 96 : 1; for (let x = st; x < ax.hi; x += st) X.add(+x.toFixed(2)); for (const c of ax.cuts) if (c[0] <= ax.hi) X.add(c[0]);
+    const P = [], lo = [], hi = []; for (const x of [...X].sort((a, b) => a - b)) { const V = L.past.map(g => lapAt(g.P, x)), m = n ? lapMid(V) : { med: 0, lo: 0, hi: 0 }; P.push([x, m.med]); lo.push([x, m.lo]); hi.push([x, m.hi]); } return (L.usual = { P, lo, hi, n });
+  }
+  /** The way to a line: from where he stands (or from nothing) to the line at regulation's end, along his usual path's own shape. */
+  function lapPath(L, line = L.line) {
+    if (line == null) return []; const U = lapUsual(L).P, x0 = L.now && L.now.x != null && L.now.v != null ? Math.min(L.now.x, L.ax.hi) : 0, v0 = L.now && L.now.v != null ? L.now.v : 0, u0 = lapAt(U, x0), u1 = lapAt(U, L.ax.hi), d = u1 - u0, span = L.ax.hi - x0, out = [[x0, v0]];
+    if (span <= 0) return out; for (const [x] of U) if (x > x0) out.push([x, +(v0 + (line - v0) * (d > 1e-9 ? (lapAt(U, x) - u0) / d : (x - x0) / span)).toFixed(2)]); return out;
+  }
+  /** The strip's number on one side of the line, his own games from here on the other → { k, n, proj, line, ps, gs, ms: 1 the measured kind (basketball's points, rebounds, assists, threes and their sums: both sentences hold), w, w2 } | null. The study's rule (LAP_FL), never another: over his last 20 with no filter on (lapOf's plain), 10 of them at least,
+   *  7 in 10 or more ending on the other side of the line from the projection, and the projection's own chance for its side (proj.p, in 100; not known: taken as under) under 65 and not under half (that is no lean at all). Never from "games like tonight". */
+  function lapFlag(L) {
+    L = L && L.plain ? L.plain : L; if (!L || !L.can || L.filt || !L.proj || L.line == null || Math.abs(L.proj.v - L.line) < 1e-9) return null; const now = L.now && L.now.v != null && L.now.x != null ? L.now : null; if (now && (now.over || now.gone || now.un)) return null; if (L.proj.p != null && (L.proj.p >= LAP_FL.p || L.proj.p < 50)) return null;
+    const F = lapFrom(L, now ? now.x : 0, now ? now.v : 0, L.line, 'o'), n = F.G.length; if (n < LAP_FL.n) return null; const ps = L.proj.v > L.line ? 'o' : 'u', k = ps === 'o' ? n - F.k : F.k, gs = ps === 'o' ? 'u' : 'o'; if (k < LAP_FL.k * n - 1e-9) return null; // (a push is on neither side: it counts against the note)
+    const ms = HOOPS.has(L.sp) && !L.team && LAP_FL.ms.test(L.st.key) ? 1 : 0, who = L.team ? 'their' : 'his', w = `${k} of ${who} last ${n} ${gs === 'u' ? 'fall short' : 'go past it'} ${now ? 'from here' : 'from the start'}.`, w2 = ms ? 'When his games disagree this much, they have been right a little more often than the projection: about 11 times in 20.' : `The projection says ${sxFmt(L.proj.v)}.`;
+    return { k, n, proj: L.proj.v, line: L.line, ps, gs, ms, w: `${w} ${w2}`, w1: w, w2 };
+  }
+  /** A line for the Saved list and for Edge, while his game is on: by Real's box alone, over his last 20 whatever filter the page has on → { k, n, w: 'ahead of 12 of 15' } | null (under 8 games: nothing). */
+  function lapQuote(L) {
+    L = L && L.plain ? L.plain : L; const now = L && L.can ? L.now : null; if (!now || now.over || now.v == null || now.x == null || now.un) return null; const s = lapStand(L, now.x, now.v); if (s.few) return null;
+    return s.a >= s.b ? { k: s.a, n: s.n, w: s.a === 0 && s.l === s.n ? `level with all ${s.n}` : `ahead of ${s.a} of ${s.n}` } : { k: s.b, n: s.n, w: `behind ${s.b} of ${s.n}` };
+  }
   /* ---- 1.98.0 — the race: engine (end) */
   /* ---- 1.98.0 — the race: sports with no clock */
   /* ---- 1.98.0 — the race: sports with no clock (end) */
