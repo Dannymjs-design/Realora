@@ -21,7 +21,7 @@ function shape(b) {
 (async () => {
   if (!has('edgePlayers') || !has('parTick')) { for (let i = 0; i < 30; i++) check(`${i + 1} the two bridges`, false); return done(); }
   /* ---- 1. a paid reading's players */
-  const S = load(['edgeSummary', 'edgePlayers', 'pnProj', 'sxStatBy', 'plSaid', 'EDGE_PL', 'EDGE_PLN', 'EDGE_BYTES', 'edgeSettingsHtml', 'edgeConf', 'diagReport'], { edge: { key: KEY } }, {});
+  const S = load(['edgeSummary', 'edgePlayers', 'pnProj', 'sxStatBy', 'EDGE_PL', 'EDGE_PLN', 'EDGE_BYTES', 'edgeSettingsHtml', 'edgeConf', 'diagReport'], { edge: { key: KEY } }, {});
   const st = o => Object.entries(o).map(([stat, v]) => (Array.isArray(v) ? { stat, value: v[0], att: v[1] } : { stat, value: v, low: v * 0.6, high: v * 1.4 })), HOU = { MIN: 34, PTS: 27.4, REB: 5.1, AST: 7.25, STL: 1.1, BLK: 0.4, TO: 3, PF: 2, FG: [9.8, 20.1], '3FG': [2.8, 7.9], FTS: [5, 5.6], OREB: 0.7, DREB: 4.4, 'FG%': 48.8, '+/-': 2 };
   const names = { a: ['RIV', 'Herons', 'Riverton', 'Riverton Herons'], h: ['FEN', 'Foxes', 'Fenwick', 'Fenwick Foxes'] }, pl = (player, team, stats) => ({ player, team, stats: st(stats) });
   const rec = (P, o = {}) => ({ at: 1.7988e12, start: 1.79881e12, kind: 'pre', sport: 'nba', names, live: null, ...o, pred: { winner: { team: 'FEN', win_probability: 57 }, projected_points: { away: 110.5, home: 114 }, summary: 'a secret word', team_picks: [{ market: 'Total', pick: 'Over 220.5', confidence: 61 }], player_props: [], player_projections: P, ...(o.pred || {}) } }), sum = (r, k = 'pred:nba:4417') => S.edgeSummary(r, k), of = (r, k) => sum(r, k).players || [];

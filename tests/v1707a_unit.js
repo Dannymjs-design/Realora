@@ -19,7 +19,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').tr
 
 T('0. (guard) the stylesheet is read', () => [CSS.length > 20000 && rules.length > 500, `${CSS.length} chars`]);
 
-const NAMES = ['headHtml', 'nvMark', 'cur', 'view', 'settings', 'workStepN', 'workSubTxt', 'ladClock', 'glHeadHtml', 'footTop', 'projScoreTxt'];
+const NAMES = ['headHtml', 'cur', 'view', 'settings', 'workStepN', 'workSubTxt', 'ladClock', 'glHeadHtml', 'footTop', 'projScoreTxt'];
 const NAMES_IN = NAMES.filter(n => new RegExp(`(function|const|let) ${n}\\b`).test(SRC)); // (a copy without one of them — 1.70.6 — loads the rest: its checks wrong, never the file stopped)
 const L = (store = {}) => { try { return load(NAMES_IN, { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test', ...(store.settings || {}) } }, { file: FILE }); } catch (e) { return { err: e.message }; } };
 const rec = (sport = 'nba', pp = { away: 111.4, home: 115.2 }, lab = 'RIV @ LKP') => ({ sport, label: lab, at: Date.now() - 3600e3, names: null, pred: { summary: 's', projected_points: pp, winner: { team: 'LKP', win_probability: 62, projected_score: `RIV ${pp.away} - LKP ${pp.home}` }, team_picks: [], player_props: [], player_projections: [] } });
@@ -36,7 +36,7 @@ const bOf = h => { const m = /<b(?: title="([^"]*)")?(?: class="([^"]*)")?>([\s\
 // F1 / F8 — the head in play: one dot; the short pick beside the score on a desktop, the words in a strip under it on a phone
 {
   const S = L();
-  T('8c. before the start the status is said before the word Game too (1.83.8), and by the head\'s dot where there is no such row: folded', () => { set(S, rec(), G()); const m = S.nvMark(), o = S.view.open; S.view.open = false; const h = S.headHtml(); S.view.open = o; return [m[0] === 'ok' && /class="dot done"/.test(h) && !/class="dot/.test(S.headHtml()), [m, h.slice(0, 120)]]; });
+  T('8c. folded on a computer the small bar says what the button would, behind its dot; open there is none', () => { set(S, rec(), G()); const o = S.view.open; S.view.open = false; const h = S.headHtml(); S.view.open = o; return [/class="dot done"/.test(h) && !/class="dot/.test(S.headHtml()), h.slice(0, 120)]; });
 }
 {
   const S = L({ settings: { phone: 'on' } });

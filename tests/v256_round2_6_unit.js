@@ -2,7 +2,7 @@
  * Made-up evenings in Real's shapes (_hm_world.js); nothing leaves the process. */
 if (!process.env.TZ) process.env.TZ = 'America/New_York';
 const { World, run, clock } = require('./_hm_world.js'), { SRC, J, T, wait, words, done } = require('./_sx179.js'), RD = Date;
-const NM = ['sxSvPage', 'sxSvAct', 'sxSaved', 'sxHrEx', 'sxHrOpen', 'sxLeft', 'sxChips', 'sxHear', 'sxFpPage', 'sxBlank', 'hmSvHtml', 'hmView', 'hmGames', 'mmPc3', 'dnWhyTxt', 'flHtml', 'gs', 'CSS', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }', 'setPhone(v) { phoneIs = v; }'];
+const NM = ['sxSvPage', 'sxSvAct', 'sxSaved', 'sxHrEx', 'sxHrOpen', 'sxLeft', 'sxChips', 'sxHear', 'sxFpPage', 'sxBlank', 'hmSvHtml', 'hmView', 'hmGames', 'mmPc3', 'dnWhyTxt', 'gs', 'CSS', 'setUi(v) { ui = v; }', 'setRender(f) { render = f; }', 'setPhone(v) { phoneIs = v; }'];
 const st = () => ({ display: 'none' }), ui0 = () => ({ head: { innerHTML: '', querySelector: () => null }, body: { innerHTML: '', scrollTop: 0, style: {}, querySelector: () => null, querySelectorAll: () => [] }, gl: { style: st() }, wbar: { style: st() }, sxBar: { style: st() }, sxIn: { value: '', blur() {}, focus() {} }, find: null });
 const D = '2026-12-23', T0 = RD.parse('2026-12-23T22:32:00Z');
 (async () => {

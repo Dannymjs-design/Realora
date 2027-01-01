@@ -44,6 +44,7 @@ V('problem-log', 'set', '🔧 The problem log.', true);
 // (1.70.12 (s)) the live projection's stability layer — the badge's reads every 1.5 s here instead of 30 s (SLD_READ)
 // (1.71.0) the stat explorer (🔍): three deep games (fixtures.js's deep: true — each side's whole season, game by game)
 V('read-saved', 'rd', '(1.99.0) The Saved list, its games on and read by Claude.', true);
+V('read-race', 'rd', '(1.99.0) A saved line tapped while its game is on: its page on Race, its card under the number.', true);
 V('read-player', 'rd', '(1.99.0) The page of a saved line, on track for what Claude said, its card under the head.', true);
 V('game-live', 'rd', '(1.99.0) A game\'s own page in play: the score, who wins, the total and the margin with their path, the saved lines in it.', true);
 V('game-live-table', 'rd', '(1.99.0) …and the table of every player\'s number.', true);
@@ -1247,9 +1248,9 @@ async function rdScenario(B, device) {
     try { await S.open(fx, Date.parse(now) - Date.now()); await H.sleep(1500); await unfold(S); await H.until(() => H.has(S.page, '.gptb'), 40000); await H.sleep(6000); await f(S); } finally { await S.close(); }
   };
   const W = n => wanted(n, device), table = S => H.inRoot(S.page, r => { const e = r.querySelector('[data-hmp="tb"]'); if (e) e.scrollIntoView({ block: 'start' }); return !!e; });
-  if (['game-live', 'game-live-table', 'read-saved', 'read-player'].some(W)) await at(LIVE, 'nba', async S => {
+  if (['game-live', 'game-live-table', 'read-saved', 'read-race', 'read-player'].some(W)) await at(LIVE, 'nba', async S => {
     await capture(S, 'game-live'); await table(S); await capture(S, 'game-live-table', { wait: 600 }); if (!(await H.until(() => Object.keys(S.store).some(k => /^svr:/.test(k)), 60000))) console.log('   (a saved line\'s game: no reading of it)'); await H.sleep(1500);
-    await H.click(S.page, '[data-act="nvSaved"]'); await H.sleep(4000); await capture(S, 'read-saved'); await H.click(S.page, '[data-act="sxSvGo"][data-i="0"]'); await H.until(() => H.has(S.page, '[data-sxp="ch"] svg'), 20000); await H.sleep(5000); await capture(S, 'read-player');
+    await H.click(S.page, '[data-act="nvSaved"]'); await H.sleep(4000); await capture(S, 'read-saved'); await H.click(S.page, '[data-act="sxSvGo"][data-i="0"]'); await H.sleep(9000); await capture(S, 'read-race'); await H.click(S.page, '[data-act="sxPgV"][data-v="c"]'); await H.until(() => H.has(S.page, '[data-sxp="ch"] svg'), 20000); await H.sleep(5000); await capture(S, 'read-player');
   });
   if (W('game-nhl')) await at(LIVE, 'nhl', S => capture(S, 'game-nhl'));
   if (W('game-pre')) await at(PRE, 'nba', S => capture(S, 'game-pre'));

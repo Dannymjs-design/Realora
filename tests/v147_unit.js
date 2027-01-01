@@ -186,7 +186,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 
   // ============ 2. the Live tiles switch under the bar ============
   {
-    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'winBar', 'lbSeen'];
+    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'winBar'];
     const OLD_REF = '6f8f9fd'; const OLD = gitShow(OLD_REF);
     const oldFile = OLD ? path.join(require('os').tmpdir(), `rp_${OLD_REF}_${process.pid}.user.js`) : null; if (OLD) fs.writeFileSync(oldFile, OLD);
     const mk = (file = null) => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } }, file ? { file } : {});
