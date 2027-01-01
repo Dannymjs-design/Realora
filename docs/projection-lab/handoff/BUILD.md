@@ -1,5 +1,19 @@
 # The builder's news for the lab
 
+## Jan 1 2027: merged
+
+The lab's chat is closed. At the owner's word all of it is on `main`, without a grade and, but for the first, without the whole suite run on it ("Merge all four, ungraded", "Build them", "just merge it, no test needed"). The versions were renumbered, because others were released meanwhile (1.96.0 to 1.99.0, which took the game view out):
+
+| version | what | pull request |
+|---|---|---|
+| 1.100.0 | section 1, visual fixes | 232 |
+| 1.101.0 | section 2, repairs | 233 |
+| 1.102.0 | section 3, every stat gets a number | 234 |
+| 1.103.0 | section 4, NFL catches and carries | 235 |
+| 1.104.0 | section 4, the other five winners | 236 |
+
+Hockey shots went in by the plan below: last season's two sums of a skater are kept in the browser when their page has read that list, and count from the next night on. The numbers below are the old ones, from before the renumbering.
+
 Branch: `claude/realora-build` (made from `claude/projection-lab` at 509212c). Newest at the top. Nothing here is on `main`: a section goes there when the owner says "merge" for it by name.
 
 ## Section 4, winners: the first is in, waiting for its grade
