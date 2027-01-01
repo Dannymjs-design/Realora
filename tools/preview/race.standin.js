@@ -51,7 +51,7 @@
   function lapFrom(L, x, v) {
     const un = L.side === 'u', G = L.past.map((g, i) => { const add = g.v - lapAt(g.P, x), end = v + add; return { i, add, end, win: end === L.line ? null : (end > L.line) !== un }; }), A = G.map(g => g.add), whole = Number.isInteger(L.line);
     const need = L.line == null ? null : un ? Math.ceil(L.line - v) - 1 + (whole ? 0 : 0) : Math.floor(L.line - v) + 1, left = Math.max(0, L.ax.hi - x);
-    return { n: G.length, k: G.filter(g => g.win === true).length, push: G.filter(g => g.win === null).length, need, left, pace: need > 0 && left > 0 ? +(need / (left / (L.ax.u || 1))).toFixed(3) : null, ...(G.length < 8 ? { few: 1 } : {}), add: { med: lapFxQ(A, 0.5), lo: lapFxQ(A, 0.25), hi: lapFxQ(A, 0.75) }, G };
+    return { n: G.length, k: G.filter(g => g.win === true).length, push: G.filter(g => g.win === null).length, need, left, pace: need > 0 && left > 0 ? +(left / need).toFixed(2) : null, ...(G.length < 8 ? { few: 1 } : {}), add: { med: lapFxQ(A, 0.5), lo: lapFxQ(A, 0.25), hi: lapFxQ(A, 0.75) }, G };
   }
   function lapLike(L, x, v) {
     const un = L.side === 'u', max = Math.max(1, Math.round(Math.abs(v) * 0.25)), T = L.past.map((g, i) => ({ i, then: lapAt(g.P, x), end: g.v })); if (T.length < 8) return null;
