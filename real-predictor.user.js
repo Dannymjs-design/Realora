@@ -26072,9 +26072,9 @@
   }
   /** One look: nothing under way, room left → at most two reads. */
   function preTick(now = Date.now()) {
-    { const d = preDeep(now); if (d) return d > 0 ? d : 0; } /* (1.109.0) */
+    { const d = preDeep(now); if (d) return d > 0 ? d : 0; if (now - preBackAt < PRE_BACK) return 0; } /* (1.109.0; the tab just back in front: the page he sees first) */
     if (!view.sx || !preOn() || !view.open || view.settings || now < PRE.hold || (typeof document !== 'undefined' && document.hidden) || HM.stop || !sxOn() || !canRead() || sxFly.size || HM.fly.size || sxElse() || now - userAt < 700 || bgListGathering()) return 0;
-    PRE.L = PRE.L.filter(t => now - t < PRE_MS); if (PRE.L.length >= preMax()) return 0; const held = p => sxPeek(p) !== undefined || sxFly.has(p) || now - (sxErr.get(p) || 0) < SX_TTL, W = []; let own = null; try { own = preOwn(); } catch { own = null; } if (own && !held(own[0])) W.push(own);
+    PRE.L = PRE.L.filter(t => now - t < PRE_MS); if (PRE.L.length >= preMax() * PRE_IDLE) return 0; const held = p => sxPeek(p) !== undefined || sxFly.has(p) || now - (sxErr.get(p) || 0) < SX_TTL, W = []; let own = null; try { own = preOwn(); } catch { own = null; } if (own && !held(own[0])) W.push(own);
     if (!W.length) { let L = []; try { L = preWho(); } catch (x) { noteOnce('What to read ahead could not be told', errLine(x)); } const seen = new Set(); for (const [sp, id] of L) { if (seen.has(id)) continue; seen.add(id); const cs = sxSeaOf(sp), a = sxPathCard(sp, id), b = cs ? sxPathLog(sp, id, cs) : ''; if (!held(a)) W.push([a, () => sxGet(a, j => sxCardParse(j, sp), SX_TTL)]); if (b && !held(b)) W.push([b, () => sxLogOf(sp, id, cs)]); if (W.length >= 2) break; } }
     let n = 0; for (const [p, ask] of W.slice(0, 2)) { if (patBusy(p.split('?')[0].replace(/\d+/g, '#'), now)) { PRE.hold = now + PRE_REST; break; } if (!PRE.ctl || PRE.ctl.signal.aborted) { PRE.ctl = new AbortController(); RUN_GATES.set(PRE.ctl.signal, { onScreen: () => false }); } PRE.key = ''; const c = sxCtl, u = sxUse, f = sxFly.size; sxCtl = PRE.ctl; sxUse = new Set(); try { ask(); } finally { sxCtl = c; sxUse = u; } if (sxFly.size > f) { PRE.L.push(now); PRE.n++; n++; preP.add(p); } }
     return n;
@@ -26084,7 +26084,7 @@
    *  - Which: what the pointer rests on (PRE_HV ms: a row, a name, a side, a saved line, a game's tile), at once; else, while nothing else reads, what stands on screen: his saved lines, then the rows and tiles he can see (preSeen).
    *  - How much: the same share of ten minutes for all of it (preMax; PRE_IDLE of it for what nobody points at), four answers under way at most for what he points at, else two; never while the page on screen still reads; the pool's own gaps, holds and refusals. Another page opened: what was still waiting is dropped (sxLook).
    *  - Nothing of it is his: no look kept among the last ones, no line said, no setting, no drawing (preNav, preIn). Claude is never asked, nor another play-by-play than Real's. */
-  const PRE_HV = 90, PRE_IDLE = 0.7, PRE_RUNS = 20, PRE_AGE = 9 * 60e3, PRE_BACK = 4000, PRE_LOAD = 8, PRE_K = '[data-act="sxSvGo"],[data-act="hmRow"],[data-act="hmPl"],[data-act="hmTm"],[data-act="hmGame"],[data-act="sxLk"],[data-act="sxPick"]', preTg = new Map();
+  const PRE_HV = 90, PRE_IDLE = 0.7, PRE_RUNS = 30, PRE_AGE = 9 * 60e3, PRE_BACK = 4000, PRE_LOAD = 8, PRE_K = '[data-act="sxSvGo"],[data-act="hmRow"],[data-act="hmPl"],[data-act="hmTm"],[data-act="hmGame"],[data-act="sxLk"],[data-act="sxPick"]', preTg = new Map();
   let preIn = false, preNav = false, preBackAt = -1e12;
   /** A stay that is over, for a page nobody waits at: what comes after the first second of a page is asked for too. */
   const preStay = () => ({ k: '', t: 1, T: 0, get on() { return true; }, set on(v) { /* as it is */ } });
@@ -28503,7 +28503,7 @@
       <div class="small dim">Phone layout — the panel fills the screen, Real's page behind it (tap its head to fold it to a button and back)</div>
       <select data-set="phone">${[['auto', 'Automatic, on a phone'], ['on', 'Always'], ['off', 'Never']].map(([k, t]) => `<option value="${k}" ${phoneMode() === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label class="chk"><input type="checkbox" data-set="rail" ${settings.rail !== false ? 'checked' : ''}> Show the panel's button in Real's side bar — on a computer, under Real's Settings; with no room there, or off, the folded panel is a small bar on the page as before</label>
-      <label class="chk"><input type="checkbox" data-set="preload" ${settings.preload !== false ? 'checked' : ''}> Read ahead — while Stats is open and nothing else is being read, the players you are likely to tap next are read from Real already, so their pages open at once. This switch is for this device only: your phone and your computer each have their own. No Claude call</label>
+      <label class="chk"><input type="checkbox" data-set="preload" ${settings.preload !== false ? 'checked' : ''}> Read ahead — while Stats is open, the pages you are likely to open next are read from Real already: the one your mouse rests on, then your saved lines and the rows on screen. They open with their numbers in. This switch is for this device only: your phone and your computer each have their own. No Claude call</label>
       <label class="chk"><input type="checkbox" data-set="themes" ${settings.themes !== false ? 'checked' : ''}> Holiday and big-night themes — a small ornament, one short motion a night, and a card of lines for the day on the main screen (plain counting, no Claude call)</label>
       <div class="small dim">The panel moves by its top row: drag it anywhere${settings.panelPos ? ' <button class="btn" data-act="panelBack">Put it back</button>' : ''}.</div>
       <div class="sec sg">Saved files</div>
