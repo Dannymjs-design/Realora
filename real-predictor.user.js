@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.108.1
+// @version      1.108.2
 // @description  Stats for every game, team and player on realapp.com, every sport: hit rates against your line, live numbers, projections, tonight's lines. Save a line and Claude reads its game once as it starts, without any odds, for that player's numbers and the game's. Keeps your saved lines and their record.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUkU8dRi/MnWcYpWsdPi/FZmv4jUbkgTr1NivBMiO3+/v4mV8RVlPkxZtE6cttCfOQAAAAdTLq82f8gUL4+d+BVhN4gT73I2PVXmPxDbs1WlftVlvtrmuvk6vgcSrkkVcIpXMlVk/mnx/kbSbYcS7pPjPJNivFSl/nS4focS7geTrwdTLsbSrkiS7kjU74gUb6POtQUAAAAMHRSTlMeKUiQVM8WaJj+//7+////AP7//v////+3/0ho//+yrMwv/xJhrcgR/y1DnM8PL2jUlZ8iAAABhklEQVR42u2X626CQBBGx1tb5GprCwKiCN6tvv/bFQR2R+m67o4/GtOzMfKFmROWEMKAx1lHwcCSMgiiNWoCdhQG1t0EYUuQKrSfFemlILSUCbEgsjSIuECrvzaA3vXzXRSC1NImPQtW+oKgFHQMAp1CsKQIlh6sDRId6ItPxv7wjB+La/pwYwebYc1GXPMGK/HJIUNcswKDJjD+BSoCq3kqrgSua7iCHxeUmT0V/kVdIRCCBK3EeA7BuD4s/g12p8ssEVR9MMb47E6Xibe0EwOcMVqoSJLYAgfDi2SJ8dcEGtAFdo2j9jp3mr5GEL8rEl8JFqqCxaMF5C3Y9qcStt0SaPJgAX9cZempBKaNFiqSJLbAxPAiWWLAnCaY0wU9HPlrXZYaetDFcTKtaqYTWWrowrdJAsCbUfpnxbcyUATH8nN/RrmAUkC4C1CNPEfzQw9ohq6TXv+Jj32vo9GX8srx4LkbKbO7HH1f9mrt+6w1fG+T+9uT7S/Tu+dleXKQNx+SPENNPw+k0QUjIMXBAAAAAElFTkSuQmCC
 // @homepageURL  https://github.com/Dannymjs-design/Realora
