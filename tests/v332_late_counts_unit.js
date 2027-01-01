@@ -4,6 +4,7 @@
 //  3. The final box once more, five minutes after the end.
 //  4. The score at a break and at 0:00 of the last period; tennis by its score with each box; baseball's hits and errors are no runs.
 //  5. The race's headline while its games come in, tonight's fouls that nothing times, "its" number.
+//  6. A game of the other play-by-play asked again because its page was left while it came.
 // node tests/v332_late_counts_unit.js; RP_FILE=<another copy> is the script tested.
 'use strict';
 const fs = require('fs'), path = require('path'), { execFile } = require('child_process'), { load, check, done, hasName } = require('./_script');
@@ -53,5 +54,9 @@ const speed = (sc, file = FILE) => new Promise(r => execFile(process.execPath, [
   await T('5b2 …and no count stands under "no count until they are in" (nine games, before the last seconds are up)', async () => { const x = m({ q: { pg: 'r', venue: 'neutral' } }), a = head(race(9, { busy: 1, pend: 1 }), x), b = head(race(9), x); await sleep(3100); const c = head(race(9), x); return [/no count until they are in/.test(b) && !/From here|cleared/.test(a + b) && /^(?:Ahead|Behind) of/.test(c) && /From here/.test(c), [a, b, c]]; });
   await T('5c tonight\'s fouls, which no play of Real\'s counts: said so, not "Reading the plays so far" for good', async () => { const x = m({ st: { key: 'pf' }, qe: { stat: 'pf' } }), L = race(20, { st: { key: 'pf' }, unit: ['foul', 'fouls'], now: { gid: 'n', x: 1500, v: 3, P: [[0, 0], [1500, 3]], over: 0, clk: 'Q3 5:00', gap: [[0, 1500]] } }); const z = S.lapPgMt(x, L, { ...S.lapPgV(x, L), gap: false, un: false }); return [!!z && z.w === "No play says when tonight's fouls came", z]; });
   await T('5d a side is an it: "Its number isn\'t in Real\'s box yet"', async () => { const x = m({ k: 't', sel: side('nba') }), L = race(20, { team: true, now: { gid: 'n', x: 1500, v: null, un: 1, P: [[0, 0]], over: 0, clk: '', gap: [] } }), t = words(S.lapPgGx(x, L, S.lapPgV(x, L), { now: L.now })); return [/^Its number isn't in Real's box yet$/.test(t), t]; });
+  /* ---- 6 */
+  for (const gap of [60, 250, 500]) await T(`6. a page left ${gap} ms after its first game was asked of the other play-by-play, the answers 300 ms on their way: the next page asks no game again (before: one or two, each time)`, async () => { const { FX } = require('./_sx179'), E = require('../tools/preview/espn.js'), sp = 'ncaam', g = FX.makeGame({ sport: sp, id: 880733, away: FX.TEAMS[sp][0], home: FX.TEAMS[sp][1], T0: Date.parse('2026-12-20T00:00:00Z'), deep: true, pieces: true }), W = E.world(FX.piecesAll([g])), ask = [];
+    const gm = z => { ask.push((/event=\d+/.exec(z.url) || [''])[0]); setTimeout(() => z.onload({ status: 200, responseText: W.get(z.url), responseHeaders: '', finalUrl: z.url }), 300); return { abort() {} }; }, w = await world({ gm, f: (p, real) => { const a = FX.answer([g], p, {}); return a && Object.keys(a).length ? a : real(); } }), p = g.players.find(x => x.teamId === g.a.id), one = w.open({ k: 'p', sp, id: String(p.id), n: `${p.firstName} ${p.lastName}`, key: g.a.key, tid: String(g.a.id), pos: p.position }, { stat: 'pf' });
+    for (let k = 0; k < 2000 && !ask.some(Boolean); k++) await sleep(5); await sleep(gap); const two = w.open({ k: 't', sp, id: String(g.a.id), n: g.a.name, key: g.a.key }, { stat: 'pf' }); await one; await two; await sleep(2000); const ev = ask.filter(Boolean); return [ev.length >= 5 && new Set(ev).size === ev.length, [ev.length, ev.length - new Set(ev).size]]; });
   done();
 })();

@@ -34160,12 +34160,12 @@
   function s3Go() {
     if (S3.t) return; while (S3.q.length && S3.q[0].sig && S3.q[0].sig.aborted) S3.q.shift().no(mmGone()); if (!S3.q.length || S3.n >= 2) return;
     const x = S3.q[0], dead = document.hidden ? mmGone() : (S3.bad >= 4 && !(qzUp('nba') && Date.now() - S3.at > 6e5) /* (1.95.0: with another teller at hand no Try again is shown: one more look every ten minutes) */) || Date.now() < S3.hold || !Object.values(S3_SP).some(o => o.re.test(x.u)) ? new Error('not asked') : null; if (dead) { S3.q.shift().no(dead); s3Go(); return; }
-    const w = S3.at + 150 - Date.now(); if (w > 0) { S3.t = setTimeout(() => { S3.t = 0; s3Go(); }, w); return; } S3.q.shift(); S3.n++; S3.at = Date.now();
+    const w = S3.at + 150 - Date.now(); if (w > 0) { S3.t = setTimeout(() => { S3.t = 0; s3Go(); }, w); return; } S3.q.shift(); S3.n++; S3.at = Date.now(); { const o = S3.on.get(x.u); if (o && o.sig === x.sig) o.go = 1; }
     extGet(x.u, (ok, j, age, at, meta) => { S3.n--; if (ok && j) { S3.bad = 0; S3.k = 0; x.ok(j); } else { S3.bad++; if (meta && meta.status === 403) S3.no = Date.now() + 6e5; /* (1.95.0: refused) */ if (meta && meta.status === 429) S3.hold = Date.now() + Math.min(6e5, 6e4 * 2 ** S3.k++); x.no(new Error('did not answer')); } s3Go(); }); s3Go();
   }
-  /** One answer, read by land (its form as kept; null: it says nothing): held for ms where ms > 0, one under way joined. */
+  /** One answer, read by land (its form as kept; null: it says nothing): held for ms where ms > 0, one under way joined (1.108.2: one already sent (go) also after its page was left: it comes all the same, and the next page sent the same one again). */
   function s3Get(u, land, ms, sig) {
-    const e = S3.m.get(u); if (e && Date.now() - e.at < ms) return Promise.resolve(e.v); const w = S3.on.get(u); if (w && !(w.sig && w.sig.aborted)) return w.p;
+    const e = S3.m.get(u); if (e && Date.now() - e.at < ms) return Promise.resolve(e.v); const w = S3.on.get(u); if (w && (w.go || !(w.sig && w.sig.aborted))) return w.p;
     const p = new Promise((ok, no) => { S3.q.push({ u, sig, ok, no }); }).then(land).then(v => { if (v && ms > 0) { S3.m.set(u, { at: Date.now(), v }); while (S3.m.size > 60) S3.m.delete(S3.m.keys().next().value); } return v; }).finally(() => { if ((S3.on.get(u) || {}).p === p) S3.on.delete(u); }); S3.on.set(u, { p, sig }); s3Go(); return p;
   }
   /** A game of the page's in its own words, for finding it there: kept as it is asked for. g: the page's game (tid, oppTid, home, us, them, t, sea, post). */
@@ -34187,7 +34187,7 @@
     const f = await s3Read(F, m, id, sig); if (!f || f.none) return none; if (!f.f) throw new Error('not over there yet');
     const h = m.home ? 1 : 0, want = h ? [m.sc[1], m.sc[0]] : m.sc; if (f.sc[0] !== want[0] || f.sc[1] !== want[1] || (F.same && !F.same(m, f))) return none; // (over there too, the same two scores, the same side at home)
     sxTod3(m.sp, m.gid, f.wt); /* (1.95.0) */
-    return s3Put(f, h ? [m.S[1].id, m.S[0].id] : [m.S[0].id, m.S[1].id]);
+    const r = s3Put(f, h ? [m.S[1].id, m.S[0].id] : [m.S[0].id, m.S[1].id]); if (sig && sig.aborted && sxHeld(path) === undefined) sxPut(path, r, SX_OLD); /* (1.108.2: its page was left while it came: kept, not asked again) */ return r;
   }
   /** The same with a sport's heavier answers (F.url2, a page at a time; F.land2): the game itself first, held or read as ever, so nothing is asked of one that isn't there. */
   async function s3Ans2(path, sig) {
