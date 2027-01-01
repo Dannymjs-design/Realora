@@ -22,6 +22,12 @@ const cell = (x, id, l) => { const r = x.st.playerBoxScores.find(b => String(b.p
   await T('1b …with not one read of Real more than before (20.5 a minute), GETs alone', async () => [mlb.all <= 20.6 && !mlb.bad, [mlb.all, mlb.box, mlb.light]]);
   await T('1c a sport with a clock is read as it was: 12 looks at the score a minute, the box as often', async () => [nba.sd.length > 8 && nba.light <= 12 && nba.light >= 11 && nba.box <= 12.5, [nba.sd, nba.light, nba.box]]);
 
+  /* ---- 2 */
+  const F = man('soccer', 'F'), L2 = { period: 2, min: 67, sec: 0, a: 1, h: 1 };
+  await T('2. a shot put down as on target after all: two shots before and after, and the parts of his bar are drawn again', async () => {
+    const w = await world({ names: N }), x = at('soccer', L2); cell(x, F.id, 'chance').value = 2; cell(x, F.id, 'sot').value = 1; put(w.S, 'soccer', x); await w.open(F, { stat: 'sh' }); const t0 = w.S.sxTonight(F, { stat: 'sh', part: 'full' }), a = w.S.sxTn();
+    const y = JSON.parse(J(x)); cell(y, F.id, 'sot').value = 2; put(w.S, 'soccer', y, S0(w)); const t1 = w.S.sxTonight(F, { stat: 'sh', part: 'full' }), b = w.S.sxTn(); return [t0.v === 2 && t1.v === 2 && J(t0.seg) !== J(t1.seg) && a !== b && !/\|/.test(b), [t0.seg, t1.seg, a, b]]; });
+
   done();
 })();
 function S0(w) { return (+w.S.cur.boxAt || Date.now()) + 1000; }
