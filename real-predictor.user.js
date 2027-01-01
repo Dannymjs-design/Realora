@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.106.1
+// @version      1.106.2
 // @description  Stats for every game, team and player on realapp.com, every sport: hit rates against your line, live numbers, projections, tonight's lines. Save a line and Claude reads its game once as it starts, without any odds, for that player's numbers and the game's. Keeps your saved lines and their record.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUkU8dRi/MnWcYpWsdPi/FZmv4jUbkgTr1NivBMiO3+/v4mV8RVlPkxZtE6cttCfOQAAAAdTLq82f8gUL4+d+BVhN4gT73I2PVXmPxDbs1WlftVlvtrmuvk6vgcSrkkVcIpXMlVk/mnx/kbSbYcS7pPjPJNivFSl/nS4focS7geTrwdTLsbSrkiS7kjU74gUb6POtQUAAAAMHRSTlMeKUiQVM8WaJj+//7+////AP7//v////+3/0ho//+yrMwv/xJhrcgR/y1DnM8PL2jUlZ8iAAABhklEQVR42u2X626CQBBGx1tb5GprCwKiCN6tvv/bFQR2R+m67o4/GtOzMfKFmROWEMKAx1lHwcCSMgiiNWoCdhQG1t0EYUuQKrSfFemlILSUCbEgsjSIuECrvzaA3vXzXRSC1NImPQtW+oKgFHQMAp1CsKQIlh6sDRId6ItPxv7wjB+La/pwYwebYc1GXPMGK/HJIUNcswKDJjD+BSoCq3kqrgSua7iCHxeUmT0V/kVdIRCCBK3EeA7BuD4s/g12p8ssEVR9MMb47E6Xibe0EwOcMVqoSJLYAgfDi2SJ8dcEGtAFdo2j9jp3mr5GEL8rEl8JFqqCxaMF5C3Y9qcStt0SaPJgAX9cZempBKaNFiqSJLbAxPAiWWLAnCaY0wU9HPlrXZYaetDFcTKtaqYTWWrowrdJAsCbUfpnxbcyUATH8nN/RrmAUkC4C1CNPEfzQw9ohq6TXv+Jj32vo9GX8srx4LkbKbO7HH1f9mrt+6w1fG+T+9uT7S/Tu+dleXKQNx+SPENNPw+k0QUjIMXBAAAAAElFTkSuQmCC
 // @homepageURL  https://github.com/Dannymjs-design/Realora
@@ -4219,6 +4219,8 @@
   /* The Saved list between his devices (feedback batch, Dec 27 2026: "Sync saved items between desktop and mobile"). Each kept row, its history too, has a key of its own (`kpt:{id}` → { u: when it last changed, d: the row | del: 1 }), so a tab that slept
    * can write an old list over a new one and lose nothing. With an Edge key those copies go to his own Edge and the other device's come back (docs: the contract, version 1): the later change of a row wins. What goes is the row as sxKpD cleans it: who, the stat, line, side and
    * filters, the game, what it came to. Never a price, a stake, a chance, a key or a reading's word; nothing to Claude, a learner or the problem log (a status alone). The bridge's own rules (elPost). The rows' meaning is the explorer's (kptHook); this block only keeps and carries. */
+  /** (1.106.2) What soccer's goal by its play (sg*) asks of the explorer, set in the explorer's own block: a page's game beside the one on screen, and "draw again". */
+  const sgHook = { game: () => null, moved: () => { /* no page of Stats */ } };
   const KPT = 'kpt:', KPT_ST = 'kptSync', KPT_PATH = '/api/realora/saved', KPT_DEL = 30 * 864e5, KPT_N = 120, KPT_BYTES = 100e3, KPT_WAIT = 3000, KPT_LOOK = 59e3, KPT_LEASE = 25e3, kptHook = { all: null, took: null, clean: null };
   let kptM = null, kptT = 0, kptSk = null;
   const kptOk = r => isRec(r) && Number.isSafeInteger(r.u) && r.u > 0 && (r.del === 1 || isRec(r.d));
@@ -23228,6 +23230,7 @@
   }
   /** Where the read of an unknown part's score stands (sxPerFin's at the end, sxPerRead's in play; another game's, this page's own reads) → { rd } | { nr } | { bad } | {}. */
   function sxUnW(g, sp, fin, Y) { if (Y && Y !== cur && !Y.own) return sxNwRd(Y); const p = sxPathBox(sp, String(g.id)), r = fin ? (sxFly.has(p) || cur.finalBoxWait === cur.key ? { rd: 1 } : sxHeld(p) !== undefined ? { bad: 1 } : sxState(p) === 'err' ? { nr: 1 } : {}) : sxPer0 && sxPer0.key === cur.key && sxPer0.fly ? { rd: 1 } : {}; return r; }
+  sgHook.game = gid => sxNwM.get(`soccer:${gid}`) || null; sgHook.moved = () => { sxNwAt0 = null; sxVer++; try { if (view.sx) sxKick(); } catch { /* at the next draw */ } };
   /** (1.84.6) The game of the page as it was last answered: Real's own object (a tennis match by its players), its breaks kept. */
   function sxNwGame(W, raw, t) {
     if (!raw || String(raw.id ?? '') !== W.id || t < W.gAt) return false; const g = brkFix(W.sport === 'tennis' ? playerSides(raw) : raw, W.sport, W.game, W.livePeriods), was = W.game ? (isLive(W.game) ? 1 : isEnded(W.game) ? 2 : 0) : -1, st = isLive(g) ? 1 : isEnded(g) ? 2 : 0; if (was === 1 && scoreSig(W.game) !== scoreSig(g)) W.scAt = t;
@@ -36336,12 +36339,12 @@ let trayRoot = null;
     return { ...b, awayTeamScore: e.a, homeTeamScore: e.h, sgUp: [a, h] };
   }
   /** Whether a match's score stands by a play alone just now. */
-  const sgOn = gid => { const k = String(gid), W = sxNwM.get(`soccer:${k}`); return !!((cur.sport === 'soccer' && cur.game && String(cur.game.id) === k && cur.game.sgUp) || (W && W.game && W.game.sgUp) || (mmEs(k) && !esEs(k) && (v => v && v.up)(mmV(mmKey.g(mmRd(k).t))))); };
+  const sgOn = gid => { const k = String(gid), W = sgHook.game(k); return !!((cur.sport === 'soccer' && cur.game && String(cur.game.id) === k && cur.game.sgUp) || (W && W.game && W.game.sgUp) || (mmEs(k) && !esEs(k) && (v => v && v.up)(mmV(mmKey.g(mmRd(k).t))))); };
   /** The match on screen, or a page's own, with what was just heard. */
   function sgTake(gid, now) {
     const sc = g => `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`, go = (g, put) => { if (!g || !isLive(g)) return false; const x = sgUp(g, 'soccer', now, true); if (x === g || (sc(x) === sc(g) && !x.sgUp === !g.sgUp)) return false; put(x); return sc(x) !== sc(g); }; let n = false;
     if (cur.watch && String(cur.watch.id) === gid && cur.watch.sport === 'soccer' && go(cur.game, x => { cur.game = x; markScore(x, now); })) n = true;
-    const W = sxNwM.get(`soccer:${gid}`); if (W && W !== cur && go(W.game, x => { W.game = x; W.scAt = now; })) n = true; if (!n) return; sg.up++; sxNwAt0 = null; sxVer++; if (host && document.documentElement.contains(host) && !view.settings) renderBy(); try { if (view.sx) sxKick(); } catch { /* at the next draw */ }
+    const W = sgHook.game(gid); if (W && W !== cur && go(W.game, x => { W.game = x; W.scAt = now; })) n = true; if (!n) return; sg.up++; if (host && document.documentElement.contains(host) && !view.settings) renderBy(); sgHook.moved();
   }
   /** Plays of a match heard: pushed (whole: false, what changed) or an answer (whole: true, its newest). The newest goal that stands is the score. */
   function sgHear(gid, list, whole, now = Date.now()) {
@@ -36353,7 +36356,7 @@ let trayRoot = null;
   /** On the panel's 300 ms turn: whether the plays of the match on screen are due. */
   function sgTick(now = Date.now()) {
     try {
-      const w = cur.watch, g = cur.game; { const u = g && g.sgUp ? `${cur.key}|${g.awayTeamScore}-${g.homeTeamScore}` : ''; if (sg.shown !== u) { const was = sg.shown; sg.shown = u; if (was && was.startsWith(`${cur.key}|`)) { sxNwAt0 = null; sxVer++; renderBy(); try { if (view.sx) sxKick(); } catch { /* at the next draw */ } } } } /* (Real's own score has it now: no more "updating") */ if (!w || w.sport !== 'soccer' || !g || !gmSeen() || document.hidden || mmEs(w.id) || !boxFastPlay(g, 'soccer')) return; if (sg.k !== cur.key) Object.assign(sg, { k: cur.key, at: 0, n: 0, bad: 0, rest: 0 }); if (sg.fly || sg.n >= SG_N || now < sg.rest) return;
+      const w = cur.watch, g = cur.game; { const u = g && g.sgUp ? `${cur.key}|${g.awayTeamScore}-${g.homeTeamScore}` : ''; if (sg.shown !== u) { const was = sg.shown; sg.shown = u; if (was && was.startsWith(`${cur.key}|`)) { renderBy(); sgHook.moved(); } } } /* (Real's own score has it now: no more "updating") */ if (!w || w.sport !== 'soccer' || !g || !gmSeen() || document.hidden || mmEs(w.id) || !boxFastPlay(g, 'soccer')) return; if (sg.k !== cur.key) Object.assign(sg, { k: cur.key, at: 0, n: 0, bad: 0, rest: 0 }); if (sg.fly || sg.n >= SG_N || now < sg.rest) return;
       if (now - sg.at < (lpWs(cur.key, now) || !lpLeaseOk(now) ? SG_SLOW : SG_MS) || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || patBusy('/games/#/sport/soccer/feed', now)) return;
       sg.fly = true; sg.at = now; sg.n++; const key = cur.key; realGetRaw(`/games/${w.id}/sport/soccer/feed?version=2&view=recent&viewFrame=default`, { noHold: true }).then(j => { if (j && Array.isArray(j.plays)) { sg.bad = 0; sg.seen++; } else throw new Error('no plays'); }).catch(() => { if (sg.k === key) { sg.bad++; sg.rest = Date.now() + 30e3 * Math.min(4, 2 ** (sg.bad - 1)); } }).finally(() => { sg.fly = false; }); // (what it says is heard at the one door of every read, playsPath)
     } catch { /* the box and the score have it in a moment */ }
