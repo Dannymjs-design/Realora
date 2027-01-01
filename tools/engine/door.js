@@ -27,7 +27,7 @@ const fs = require('fs'), crypto = require('crypto');
 const NAMES = ['HM', 'view', 'wrappedFetch', 'hmPump', 'hmOpen', 'hmReset', 'sxBlank', 'hmGames', 'hmNow', 'hmGame', 'hmSel', 'hmSide', 'hmB', 'hmLiveBox', 'hmLiveLand', 'hmHear', 'hmListPath', 'hmDay',
   'sxEst', 'sxPathLog', 'sxLogParse', 'sxValP', 'sxPut', 'sxRmOf', 'sxStatBy', 'hmValsA'];
 /** Loaded only where the script has them (the door runs on a script from before them too). plSt: "Is he playing?", one answer for every sport. */
-const MAYBE = ['sxRtbIn', 'bdSea', 'plSt', 'svrTell', 'svrM', 'normName', 'lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
+const MAYBE = ['sxRtbIn', 'bdSea', 'plSt', 'svrTell', 'svrM', 'normName', 'lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain', 'sxStRaw'];
 /** The race's names (1.98.0): with one of them missing race() answers null, and the rest of the door is as it was. */
 const RACE = ['lapOf', 'lapQuote', 'lapFrom', 'sxFeedParse', 'sxPathFeed', 'sxHeld', 'sxAgain'];
 const RJ = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => body || {} });
@@ -107,11 +107,13 @@ async function engine(o = {}) {
     const q = { stat: a.stat, part: a.part || 'full', line: num(a.line) ? a.line : null, ...(a.lens ? { lens: a.lens } : a.who.kind === 'side' ? { lens: SIDE_ST.test(a.stat) ? 'game' : 'for' } : {}), ...(g ? { gm: g.id } : {}), ...mn };
     let z = null; try { z = S.sxEst(sel, q); } catch (e) { st.err = String(e && e.message).slice(0, 120); }
     if (!z) return none(sp, g); if (z.v == null) return { ...none(sp, g, z.why === 'few' ? 'few' : z.why === 'out' ? 'out' : 'none'), ...(num(z.n) ? { n: z.n } : {}) };
-    const sd = num(z.s) ? z.s : num(z.sd) ? z.sd : undefined;
     // (wpl: what can come of the line, [over it / covers / wins, the stake back, under it]. A side's is the script's own (an unlisted getter on its answer, read straight off it); a player's count at a half line has no stake back.)
-    let wpl = null; try { const w = z.wpl; if (Array.isArray(w) && w.length === 3 && w.every(num)) wpl = w.map(x => +x.toFixed(3)); } catch { wpl = null; } const pz = z.over ? null : num(z.p) ? +z.p : null; if (!wpl && pz != null && a.who.kind === 'player' && q.line != null && Math.abs(q.line % 1) === 0.5) wpl = [pz, 0, +(1 - pz).toFixed(3)];
-    return { v: +(+z.v).toFixed(3), p: pz, ...(wpl && !z.over ? { wpl } : {}), live: !!z.live, ...(num(z.has) ? { has: z.has } : {}), ...(num(z.v0) ? { before: +(+z.v0).toFixed(3) } : {}), ...(sd !== undefined ? { sd: +sd.toFixed(3) } : {}), ...(num(z.n) ? { n: z.n } : {}),
-      by: z.by === 'model' ? 'model' : z.by === 'reading' ? 'reading' : 'est', ...(z.over ? { why: 'over' } : {}), ...(z.past ? { past: true } : {}), asOf: asOf(sp, g) };
+    const said = z => { let wpl = null; try { const w = z.wpl; if (Array.isArray(w) && w.length === 3 && w.every(num)) wpl = w.map(x => +x.toFixed(3)); } catch { wpl = null; } const pz = z.over ? null : num(z.p) ? +z.p : null; if (!wpl && pz != null && a.who.kind === 'player' && q.line != null && Math.abs(q.line % 1) === 0.5) wpl = [pz, 0, +(1 - pz).toFixed(3)]; return { v: +(+z.v).toFixed(3), p: pz, ...(wpl && !z.over ? { wpl } : {}) }; };
+    const sd = num(z.s) ? z.s : num(z.sd) ? z.sd : undefined, N = said(z);
+    // (1.110.1) A number in play stands its ground (the script's sxStand). raw: the one it works out to at this moment, only where that is another: for whoever acts on a number (an alert), never to be shown as ours.
+    let raw = null; if (z.live && S.sxStRaw) { try { raw = S.sxStRaw(() => { const y = S.sxEst(sel, q); return y && y.v != null ? said(y) : null; }); } catch (e) { st.err = String(e && e.message).slice(0, 120); } if (raw && JSON.stringify(raw) === JSON.stringify(N)) raw = null; }
+    return { ...N, live: !!z.live, ...(num(z.has) ? { has: z.has } : {}), ...(num(z.v0) ? { before: +(+z.v0).toFixed(3) } : {}), ...(sd !== undefined ? { sd: +sd.toFixed(3) } : {}), ...(num(z.n) ? { n: z.n } : {}),
+      by: z.by === 'model' ? 'model' : z.by === 'reading' ? 'reading' : 'est', ...(z.over ? { why: 'over' } : {}), ...(z.past ? { past: true } : {}), ...(raw ? { raw } : {}), asOf: asOf(sp, g) };
   }
 
   /** …the same as the script keeps a reading since 1.99.0, when the panel's own are of its saved lines' games alone (`svr:{sport}:{game}`: each man's numbers by his id, the score): the script takes them from there, by the same order of sources. */

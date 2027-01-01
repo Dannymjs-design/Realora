@@ -4606,9 +4606,14 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - **What it costs** (LEDGER, H27; told to him): on 177 NBA, NHL and NFL games not used to choose it, an NBA player's points move 12 times in place of 50 and lose 6.7 in place of 14.1; a total 12 in place of 95. The number is 1 to 7 in 100 further from the final on average; the side it leans to is right about as often. Not every mark written before was met (rebounds, assists, pra, shots on goal, hits, pass attempts among them): it is in by his word, not because it passed.
   - **The race**: "on track for" is said once, from the games like tonight, and stands while one in ten of his past games still get there from here (`lapEnd`); it is under the chart, now for a side too, in the Race page's answer where "usually adds" stood, and first among "Games like tonight" on the Race page. The closest match stays the one named until another has run clearly nearer, and goes once he has passed where it ended.
   - **Left as it was**: what Claude is told, and Edge's engine (its numbers are both repositories' to the digit), so an alert on his phone can say the restless number.
+- **1.110.1 (Jan 1 2027) — Edge's number stands its ground too** (asked whether the alerts on his phone should use the steadier number, the owner: "Change Edge too"). Nothing on his own pages changes.
+  - **In Edge's engine the hold is on** as on the panel, so an alert says the number the page says. The two look at different seconds, so they can be a few tenths apart (simulated: the same number 78 times in 100 for points, 0.1 apart on average; with the hold on the panel alone 0.2).
+  - **The door says the number worked out at that moment beside it** (`raw`: number, chance, what can come of the line), in play and only where it is another. A number that stands lags the game a little, and an app's line follows the game: held against the standing number alone, a line that only kept up with the game would look worth telling. Edge tells a line only where both numbers say so.
+  - The shared fixture (`tests/_engine.json`) was written again: every number worked out in it is the one it had.
 
 ## Tests by version
 
+- **1.110.1** — `v303_engine_door_unit` 8 (the number that stands and `raw` beside it, held against the same script with nothing held), `v338` 4b.
 - **1.110.0** — new: `v338_stand_unit` (the rule; a game look by look beside the same looks without it; sums, parts, the end; what Claude is told; the race's end and the closest match). `tests/_script.js` has the hold off unless a test asks (`stand`), as most check what a number works out to. `v320` 4a reads the race's new words.
 - **1.109.2** — new: `v337_live_watch_unit` (the soccer rows, the football week, the room), `v306_board_pages_unit` 1j2 (an Edge that doesn't answer).
 - **1.109.1** — new: `v336_race_plus_unit`. `v324_race_one_count`: reads the page once all its games are in.
