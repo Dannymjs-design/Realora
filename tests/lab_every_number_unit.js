@@ -9,6 +9,7 @@ const ALLOWED = [
   { why: 'what is settled before overtime starts (to overtime, first to score or to 20, a run in the 1st) can\'t happen in overtime alone', test: b => b.part === 'ot' && /^(?:gto|gso|yrfi|fst|r20|fsc)$/.test(b.stat) },
   { why: 'ruled out of the game that is on', test: b => b.why === 'out' },
   { why: 'the game never went to overtime and overtime is past', test: b => b.why === 'nox' },
+  { why: 'the match ended before that set', test: b => b.why === 'nos' },
   { why: 'a percentage of a part that is over with nothing tried', test: b => b.why === 'nt' },
 ];
 const path = require('path'), cp = require('child_process');
@@ -106,14 +107,14 @@ async function job(sp) {
       }
       // parts add up to their whole; a sum is its parts
       // a sum that doesn't add is asked of the page again, each of its numbers opened: the engine asked alone may not have had the page's own reads yet
-      const fresh = new Set(), again = async L => { for (const p of L) { if (fresh.has(p)) continue; fresh.add(p); try { out.page++; const A = (await st.open(sel, { stat: p.s.key, part: p.part, cw: p.cw, ...(p.lens ? { lens: p.lens } : {}) })).m.A; if (A && A.v != null && A.k !== 'no' && A.k !== 'wait') { p.v = +A.v; p.ld = !!A.ld; } } catch { /* (the engine's number stands) */ } } };
+      const fresh = new Set(), again = async L => { for (const p of L) { if (fresh.has(p)) continue; fresh.add(p); try { out.page++; const M = (await st.open(sel, { stat: p.s.key, part: p.part, cw: p.cw, ...(p.lens ? { lens: p.lens } : {}) })).m, A = M.st && M.st.key === p.s.key && M.part === p.part ? M.A : null; if (A && A.v != null && A.k !== 'no' && A.k !== 'wait') { p.v = +A.v; p.ld = !!A.ld; } } catch { /* (the engine's number stands) */ } } };
       const at = (lens, k, p) => got.get(`${lens || ''}|${k}|${p}|full`);
       for (const w of got.values()) {
         if (w.cw !== 'full' || !w.count) continue;
         for (const [whole, parts] of SPLITS) {
           if (w.part !== whole) continue;
           const P = parts.map(p => at(w.lens, w.s.key, p)); if (P.some(p => !p)) continue;
-          const ot = at(w.lens, w.s.key, 'ot'), add = () => P.reduce((a, p) => a + p.v, 0) + (whole === 'full' && st.over && ot && (parts[0] === 'q1' || parts[0] === 'p1' || (parts[0] === 'h1' && !/^(?:hoops|grid)$/.test(S.sxFam(sp)))) ? ot.v : 0);
+          const ot = at(w.lens, w.s.key, 'ot'), add = () => P.reduce((a, p) => a + p.v, 0) + (whole === 'full' && st.over && ot && (/^(?:q1|p1|f5)$/.test(parts[0]) /* (innings 6 to 9 are just those: extra innings stand by themselves) */ || (parts[0] === 'h1' && !/^(?:hoops|grid)$/.test(S.sxFam(sp)))) ? ot.v : 0);
           let sum = add();
           const tol = Math.max(0.06, 0.002 * Math.abs(w.v)) + (/^(?:h1|f5)$/.test(parts[0]) && whole === 'full' && S.sxFam(sp) === 'bb' ? 0.15 * Math.abs(w.v) : 0) + (st.live && w.s.key === 'min' ? 1 : 0) /* (Real's box has a whole game's minutes in whole ones, and a quarter's are counted to the second: up to one apart) */;
           if (Math.abs(sum - w.v) > tol) { await again([w, ...P, ...(ot ? [ot] : [])]); sum = add(); }
@@ -196,6 +197,8 @@ async function liveH(sp, out) {
   return { states };
 }
 
+/** (a part whose plays are being read says "working it out…" for six seconds: here for none, on a clock that is the real one) */
+const NOWAIT = src => src.replace('SX_RD_MS = 6000', 'SX_RD_MS = 0').replace('SX_HOLD_MS = 10000', 'SX_HOLD_MS = 300'), calm = async f => { let r = await f(); for (let i = 0; i < 15 && r.m.A && (r.m.A.k === 'wait' || r.m.A.hold); i++) { await new Promise(x => setTimeout(x, 100)); r = await f(); } return { m: r.m, strip: stripOf(r.h) }; };
 /* ---- baseball: a season in which box and plays tell one game, and one of them on */
 async function ballH(sp, out) {
   const X = require('./_sx179'), IB = require('../tools/preview/iceball'), T0 = Date.now() - 5 * 864e5, C = IB.CLUB[sp];
@@ -204,7 +207,7 @@ async function ballH(sp, out) {
   const men = () => { const seen = new Map(); for (const p of all.men) if (!seen.has(p.position) && /^(?:RF|SP|RP|C)$/.test(p.position)) seen.set(p.position, man(p)); return [...seen.values(), { k: 't', sp, id: String(C.id), n: C.name, key: C.key }]; };
   const up = async (o = {}) => {
     const g = o.game, W = g ? { ...all, games: all.games.filter(x => x !== g) } : all, lv = g ? IB.live(g, o.c, Date.now() - 36e5) : null, E = IB.espn(W);
-    const w = await X.world({ names: NEED, gm: q => { const t = E.get(q.url); setTimeout(() => (t ? q.onload({ status: 200, responseText: t, responseHeaders: '', finalUrl: q.url }) : q.onerror({})), 1); return { abort() {} }; },
+    const w = await X.world({ names: NEED, src: NOWAIT(X.SRC), gm: q => { const t = E.get(q.url); setTimeout(() => (t ? q.onload({ status: 200, responseText: t, responseHeaders: '', finalUrl: q.url }) : q.onerror({})), 1); return { abort() {} }; },
       f: (p, ask) => {
         if (lv && p.startsWith(`/games/${g.gid}/sport/${sp}/`)) return /\/stats/.test(p) ? lv.stats : /\/feed/.test(p) ? lv.feed : { game: lv.game };
         let a = IB.answer(W, p) ?? ask();
@@ -212,7 +215,7 @@ async function ballH(sp, out) {
         return o.n == null ? a : thin(p, a, o.n);
       } }), S = w.S;
     if (lv) Object.assign(S.cur, { sport: sp, key: `${sp}:${g.gid}`, gameId: String(g.gid), watch: { id: g.gid, sport: sp }, phase: 'done', preds: {}, data: null, boxAt: Date.now(), game: { ...lv.game, sport: sp }, liveInjuries: [], livePeriods: lv.stats.gameBoxScore.periods, liveTeamBox: lv.stats.gameBoxScore.teamBoxScores, liveBox: JSON.parse(JSON.stringify(lv.stats.playerBoxScores)), finalBox: '' });
-    return { S, sels: men(), live: !!lv, over: !!(lv && o.c >= 1e5), open: async (sel, q) => { const r = await w.open(sel, q); return { m: r.m, strip: stripOf(r.h) }; } };
+    return { S, sels: men(), live: !!lv, over: !!(lv && o.c >= 1e5), open: (sel, q) => calm(() => w.open(sel, q)) };
   };
   out.skip.add('batting positions other than RF and C: the script gives every batter the same stats');
   const g = all.games[0], states = [
@@ -233,14 +236,14 @@ async function soloH(sp, out) {
   const X = require('./_sx179'), SO = require('../tools/preview/solo'), T0 = Date.now() - 5 * 864e5;
   const up = async (o = {}) => {
     const W = SO.world(T0, o.live ? { live: o.live, now: Date.now() } : {});
-    const w = await X.world({ names: NEED, gm: q => { setTimeout(() => { const t = W.get(q.url); if (t == null) q.onerror({}); else q.onload({ status: 200, responseText: t, responseHeaders: '', finalUrl: q.url }); }, 1); return { abort() {} }; },
+    const w = await X.world({ names: NEED, src: NOWAIT(X.SRC), gm: q => { setTimeout(() => { const t = W.get(q.url); if (t == null) q.onerror({}); else q.onload({ status: 200, responseText: t, responseHeaders: '', finalUrl: q.url }); }, 1); return { abort() {} }; },
       f: (p, ask) => { const a = W.answer(p) || ask(); return o.n == null ? a : thin(p, a, o.n); } }), S = w.S;
     if (o.live) { const g = SO.tennisGame(W.live); Object.assign(S.cur, { sport: sp, key: `${sp}:${g.id}`, gameId: String(g.id), watch: { id: g.id, sport: sp }, phase: 'done', preds: {}, data: null, boxAt: Date.now(), game: { ...g, sport: sp }, liveBox: (W.answer(`/games/${g.id}/sport/tennis/stats`) || {}).playerBoxScores || [], finalBox: '' }); }
-    return { S, sels: [X.solo(sp, sp === 'ufc' ? 't' : 'p')], live: !!o.live, open: async (sel, q) => { const r = await w.open(sel, q); return { m: r.m, strip: stripOf(r.h) }; } };
+    return { S, sels: [X.solo(sp, sp === 'ufc' ? 't' : 'p')], live: !!o.live, open: (sel, q) => calm(() => w.open(sel, q)) };
   };
   const states = [
     { name: 'before', all: true, up: () => up() },
-    ...(sp === 'tennis' ? [{ name: 'early', up: () => up({ live: 9 }) }, { name: 'mid', all: true, up: () => up({ live: 70 }) }, { name: 'late', up: () => up({ live: 115 }) }] : []),
+    ...(sp === 'tennis' ? [{ name: 'early', up: () => up({ live: 9 }) }, { name: 'mid', all: true, up: () => up({ live: 70 }) }, { name: 'late', up: () => up({ live: 100 }) } /* (the second set's last games: at 115 points this made-up match is over) */] : []),
     ...THIN.map(n => ({ name: `${n} earlier games`, up: () => up({ n }) })),
   ];
   if (sp === 'tennis') out.skip.add('a break between sets and a deciding tie-break: not set up by themselves');
