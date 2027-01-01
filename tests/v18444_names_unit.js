@@ -14,7 +14,7 @@ const box = new Proxy({}, { has: (t, k) => typeof k === 'string' && k in globalT
   const press = (a, d) => { fresh(); w.S.sxAct(a, { dataset: d, getAttribute: () => null }); const r = w.look(); return [r, fresh()]; }, P = [['sxWin', { v: 'l10' }], ['sxStat', { v: 'reb' }], ['sxLine', { v: '1' }], ['sxSide', { v: 'u' }]].map(([a, d]) => [a, ...press(a, d)]);
   check('0. (guard) the page is drawn inside the sandbox: a bar a game, the count over the chart', P.every(([, r]) => (r.part('ch').match(/<rect/g) || []).length > 10 && /last \d+/i.test(r.t)), P[2][1].t.slice(0, 90));
   check('1. a window, a stat, the line, a side pressed on a player\'s page: none of the language\'s names is asked of the sandbox', P.every(x => lang(x[2]).length === 0), P.map(x => [x[0], ...lang(x[2]).slice(0, 5)]));
-  check('2. all a press asks of it is under 400', P.every(x => sum(x[2]) < 400), P.map(x => [x[0], sum(x[2]), ...x[2].slice(0, 3)]));
+  check('2. all a press asks of it is under 410', P.every(x => sum(x[2]) < 410) /* (1.96.0, moved from 400: four looks more at the clock, for how old the numbers are) */, P.map(x => [x[0], sum(x[2]), ...x[2].slice(0, 3)]));
   // a live game's whole view (tests/v17012m_unit.js's NBA game, in the 3rd)
   const f = fs.readFileSync(path.join(__dirname, 'v17012m_unit.js'), 'utf8'), { game, rec, onScreen } = new Function(`${f.slice(f.indexOf('const NM = {'), f.indexOf('const NAMES ='))};return { game, rec, onScreen };`)();
   const S = load(['cur', 'predHtml'], { settings: { minConf: 60, totalsHigh: true } }, { src: SRC, box }), r = rec(); onScreen(S, r, game()); S.predHtml(r); fresh(); const h = S.predHtml(r), L = fresh();

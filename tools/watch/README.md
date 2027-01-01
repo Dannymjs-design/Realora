@@ -30,6 +30,17 @@ answers every request itself — nothing goes to Anthropic, Kalshi, Edge or an o
    it would use, and why it helps the picks. They are listed for the user to choose from; none is built unasked, and none may break a hard rule
    in CLAUDE.md.
 
+## The panel in Real's own code, offline (`real_offline.js`)
+
+What the panel leans on in Real's page (its store, its socket's two events, its game page) can change with any new build of Real's. This runs Real's real bundle and the panel together with
+no network at all: every request is answered from the preview's made-up games, the WebSocket is a stand-in, the sign-in is three made-up words. Run it when a 🔧 report says "Real's live box …
+not started: not found", or pushed 0 messages through a live game, and before any change to `wsTapInstall`, `realTabsKit` or `realGameStore`.
+
+```bash
+WORK=<a folder outside the repository> node tools/watch/real_offline.js --fetch   # two public files, signed out; never kept in the repository
+WORK=<the same folder> node tools/watch/real_offline.js                           # about a minute; "names: …" first says what a new build renamed
+```
+
 ## Every live number against Real's own (`numbers.js`)
 
 `games.js` replays a recording into the panel and writes down each view; `numbers.js` then takes every number a player's row, the score, the parts and the

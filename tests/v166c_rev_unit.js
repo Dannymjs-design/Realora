@@ -194,12 +194,13 @@ const G0 = { id: ID, sport: 'nba', status: 'inprogress', period: 3, periodName: 
     await basket(S, 60); await sleep(30);
     const n0 = stats(S);
     check('R3c (guard) a basket: the box asked for (Real answers 500)', n0 >= 1, S.st.reads);
-    S.st.fail = false; skew += 10000; await basket(S, 62);
-    check('R3c a score read Real didn\'t answer rests a minute, as the 12 s tick: a basket 10 s later reads nothing', stats(S) === n0, [n0, S.st.reads]);
-    S.boxFastTick(); await sleep(30);
-    check('…nor does the 12 s tick', stats(S) === n0, [n0, S.st.reads]);
-    skew += 52000; await basket(S, 64);
-    check('…a minute on, a basket reads it again', stats(S) === n0 + 1, [n0, S.st.reads]);
+    // (Moved: the owner, Dec 31 2026: "A player scored and the live projection took 14 seconds to update", "Then find and fix other slow spots": one read Real didn't answer had cost a minute of boxes; 5 s now, 20 after a second, the minute after a third)
+    skew += 2000; await basket(S, 62); S.boxFastTick(); await sleep(30); const w = live().filter(t => t.ms >= 2000 && t.ms <= 3100);
+    check('R3c a score read Real didn\'t answer rests 5 s, as the tick does: a basket 2 s later reads nothing at once and is set for the rest\'s end', stats(S) === n0 && w.length === 1, [n0, S.st.reads, live().map(t => t.ms)]);
+    skew += 3100; if (w.length) { w[0].cleared = true; w[0].fn(); } await sleep(30);
+    check('…read as it ends — Real fails again: 20 s', stats(S) === n0 + 1, [n0, S.st.reads]);
+    S.st.fail = false; skew += 12000; await basket(S, 64); const n1 = stats(S); skew += 8200; S.boxFastTick(); await sleep(30);
+    check('…12 s on nothing, 20 s on the box again', n1 === n0 + 1 && stats(S) === n0 + 2, [n0, n1, S.st.reads]);
   }
   // ==================================================================================================================================
   // R9 a score read waiting for a box read under way: fired for its own game (boxAfter keyed by game)

@@ -6,6 +6,8 @@
 //     SocketInitialData, another event, a ping): a box change reaches the panel's prop card within 1.5 s, with no read of the panel's for it,
 //     and Real's own handler gets every frame;
 //  2. nothing heard (no store pushes, no socket): the panel's reads alone — a box change within 6 s, the score within 7 s;
+//  2b. (1.96.0) no box socket until Real's own page is told a stats tab is about to open (a stand-in of React's tree with its GameTabs): the panel does, once, and
+//     the box is pushed from then on, with nobody touching the page;
 //  3. a hidden tab reads nothing; every read of Real's is a GET, two of the panel's reads never closer than 120 ms; no page or console error.
 // Nothing leaves the machine: every request is answered here, the socket is a loopback server (Chromium started so that an https page may reach it).
 const fs = require('fs'), http = require('http'), crypto = require('crypto');
@@ -40,11 +42,12 @@ wsSrv.on('upgrade', (req, sock) => { const k = req.headers['sec-websocket-key'],
   wsSend('0{"sid":"SID-NOT-FOR-THE-PANEL","pingInterval":25000}'); wsSend('40'); wsSend('42["SocketInitialData",{"user":{"email":"owner@example.com"},"stats":{},"gameBoxScore":null,"playerBoxScores":[]}]'); });
 function wsSend(txt) { const b = Buffer.from(txt); let h; if (b.length < 126) h = Buffer.from([0x81, b.length]); else if (b.length < 65536) { h = Buffer.alloc(4); h[0] = 0x81; h[1] = 126; h.writeUInt16BE(b.length, 2); } else { h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(b.length), 2); } for (const s of socks) { try { s.write(Buffer.concat([h, b])); } catch { /* gone */ } } }
 // ---- Real's page: webpack with a GameStore shaped like Real's (AddGames and GetGame own fields), its fetch kept from its start ----
-const page = port => `<!doctype html><html><head><title>Pacers vs Cavaliers Live Score | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+const page = (port, own = false) => `<!doctype html><html><head><title>Pacers vs Cavaliers Live Score | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 self.webpackChunkreal = self.webpackChunkreal || [];
 var nodeFetch = (function () { var r = self; var t = r.fetch; return t; })();
 var map = {}; function GameStoreC() { var me = this; this.map = map; this.AddGames = function (o) { o.games.forEach(function (g) { var k = g.sport + '_' + g.id; map[k] = Object.assign(map[k] || {}, g); }); }; this.GetGame = function (o) { return map[o.sport + '_' + o.gameId] || null; }; } var GameStore = new GameStoreC();
-var req = function (id) { return String(id) === '46367' ? { Z: GameStore } : {}; }; req.m = { 101: function () {}, 46367: function () { /* class GameStore { AddGames GetGame } */ } };
+var DalStore = { GetUrl: function () { return ''; }, HasAuthInfo: ${own}, Game: { Get: function () { return Promise.reject(new Error('not in this test')); } } };
+var req = function (id) { return String(id) === '46367' ? { Z: GameStore } : ${own} && String(id) === '58' ? { Z: DalStore } : {}; }; req.m = { 101: function () {}, 58: function () { /* ApiEndpoint publicUrl MobileWebApiEndpoint */ }, 46367: function () { /* class GameStore { AddGames GetGame } */ } };
 self.webpackChunkreal.push = function (d) { if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };
 GameStore.AddGames({ games: [${JSON.stringify(game())}] });
 nodeFetch('https://web.realapp.com/games/77/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); });
@@ -52,7 +55,11 @@ setInterval(function () { nodeFetch('https://web.realapp.com/livefeed/all/feed',
 window.__push = function (g) { GameStore.AddGames({ games: [Object.assign({ id: 77, sport: 'nba' }, g)] }); };
 window.__pageBox = function () { nodeFetch('https://web.realapp.com/games/77/sport/nba/stats?pv=1', { headers: { 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); }); };
 window.__realGot = 0;
-if (${port || 0}) { var ws = new WebSocket('ws://127.0.0.1:${port}/socket.io/?EIO=3&transport=websocket&sessionToken=NOT-FOR-THE-PANEL'); ws.onmessage = function () { window.__realGot++; }; }
+window.__told = []; window.__gs = 0;
+if (${own}) { var root = document.createElement('div'); root.id = 'realweb'; document.body.appendChild(root); // (Real's page: React's root, and in its tree the game page's tabs — what reads the box is mounted the first time a stats tab is about to open)
+  var tabs = { props: { gameId: 77, sport: 'nba', plays: [] }, Tab: 'Default', hasOpenedStatsManagerTab: false, gameStatsManager: null, HandleTabWillChange: function (id) { window.__told.push(id); if (this.hasOpenedStatsManagerTab) return; this.hasOpenedStatsManagerTab = true; var me = this; setTimeout(function () { me.gameStatsManager = {}; window.__pageBox(); var g = new WebSocket('ws://127.0.0.1:${port}/socket.io/?socketType=gamestats'); g.onmessage = function () { window.__gs++; }; }, 30); } };
+  root['__reactContainer$t3st'] = { stateNode: { current: { tag: 3, stateNode: null, child: { tag: 0, stateNode: null, child: { tag: 1, stateNode: { props: {} }, sibling: { tag: 1, stateNode: tabs, child: { tag: 5, stateNode: root } } } } } } }; }
+if (${port || 0} && !${own}) { var ws = new WebSocket('ws://127.0.0.1:${port}/socket.io/?EIO=3&transport=websocket&sessionToken=NOT-FOR-THE-PANEL'); ws.onmessage = function () { window.__realGot++; }; }
 </script></body></html>`;
 // ---- the measurement in the page: a MutationObserver on the panel's shadow root ----
 const probe = `(() => { window.__want = []; window.__seen = []; window.__lt = []; window.__hid = false;
@@ -77,12 +84,12 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
   const b = await puppeteer.launch({ args: ['--no-sandbox', '--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessRespectPreflightResults'] });
   const errs = [], nonGet = [];
   const run = async (world, secs) => {
-    WORLD = world; const port = world === 'w1' ? PORT : 0, reqs = [];
+    WORLD = world; const own = world === 'w2', push = world === 'w1' || own, port = push ? PORT : 0, reqs = [];
     const pg = await b.newPage(); await pg.setViewport({ width: 1400, height: 1100 });
     pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
     await pg.setRequestInterception(true);
     pg.on('request', r => { const u = r.url();
-      if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page(port) });
+      if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page(port, own) });
       if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
         if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' });
         if (r.method() !== 'GET') nonGet.push(r.method());
@@ -95,13 +102,13 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
     await pg.evaluateOnNewDocument(stand + '\n' + script); await pg.evaluateOnNewDocument(probe);
     await pg.goto('https://www.realapp.com/IndCleGame' + world);
     await sleep(6000); await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-tab="props"]')?.click()); await sleep(2000);
-    const clockT = setInterval(() => { S.left = Math.max(1, S.left - 1); if (world === 'w1') pg.evaluate(o => window.__push && window.__push(o), { timeRemainingMinutes: Math.floor(S.left / 60), timeRemainingSeconds: S.left % 60 }).catch(() => {}); }, 1000);
+    const clockT = setInterval(() => { S.left = Math.max(1, S.left - 1); if (push) pg.evaluate(o => window.__push && window.__push(o), { timeRemainingMinutes: Math.floor(S.left / 60), timeRemainingSeconds: S.left % 60 }).catch(() => {}); }, 1000);
     const cyc = ['pts', 'reb', 'ast']; let n = 0; const end = Date.now() + secs * 1000;
     while (Date.now() < end) {
       await sleep(7000);
       const k = cyc[n++ % 3]; if (k === 'pts') { S.a += 2; S.pts += 2; } else S[k] += 1;
       const t = Date.now();
-      if (world === 'w1') { await pg.evaluate(o => window.__push(o), { awayTeamScore: S.a, homeTeamScore: S.h }).catch(() => {}); wsSend(`42["GameStatsUpdated",${JSON.stringify({ playerBoxScores: [rowsNow()[0]], playerBoxScorePriority: [501, 502], gameBoxScore: boxNow().gameBoxScore })}]`); wsSend('42["GameUpdated",{"plays":[]}]'); wsSend('2'); }
+      if (push) { await pg.evaluate(o => window.__push(o), { awayTeamScore: S.a, homeTeamScore: S.h }).catch(() => {}); wsSend(`42["GameStatsUpdated",${JSON.stringify({ playerBoxScores: [rowsNow()[0]], playerBoxScorePriority: [501, 502], gameBoxScore: boxNow().gameBoxScore })}]`); wsSend('42["GameUpdated",{"plays":[]}]'); wsSend('2'); }
       await pg.evaluate((o, t1) => window.__want.push({ ...o, t: t1 }), { k: `open:${k}`, m: { pts: 'Points', reb: 'Rebounds', ast: 'Assists' }[k], v: S[k] }, t);
       if (k === 'pts') await pg.evaluate((o, t1) => window.__want.push({ ...o, t: t1 }), { k: 'open:score', a: S.a, h: S.h }, t);
     }
@@ -109,18 +116,20 @@ const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length
     // hidden: nothing read
     const h0 = reqs.length; await pg.evaluate(() => { window.__hid = true; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(1500); const h1 = reqs.length; await sleep(20000); const h2 = reqs.length;
     clearInterval(clockT);
-    const pr = await pg.evaluate(() => ({ seen: window.__seen, miss: window.__want.map(w => w.k), realGot: window.__realGot, sent: window.__sent }));
+    const pr = await pg.evaluate(() => ({ seen: window.__seen, miss: window.__want.map(w => w.k), realGot: window.__realGot, sent: window.__sent, told: window.__told, gs: window.__gs }));
     const sent = pr.sent.slice().sort((x, y) => x - y), gaps = sent.slice(1).map((v, i) => v - sent[i]);
     await pg.close();
-    return { seen: pr.seen, miss: pr.miss, realGot: pr.realGot, minGap: gaps.length ? Math.min(...gaps) : null, hidden: h2 - h1, hidden0: h1 - h0, stats: reqs.filter(r => /stats$/.test(r.p)).length };
+    return { seen: pr.seen, miss: pr.miss, realGot: pr.realGot, told: pr.told, gs: pr.gs, minGap: gaps.length ? Math.min(...gaps) : null, hidden: h2 - h1, hidden0: h1 - h0, stats: reqs.filter(r => /stats$/.test(r.p)).length };
   };
   const w1 = await run('w1', 64), box1 = w1.seen.filter(x => !/score/.test(x.k)).map(x => x.ms);
   check('1. Real\'s socket: each box change on the prop cards within 1.5 s, none missed (1.70.10: the next 12 s box read)', box1.length >= 6 && !w1.miss.some(k => !/score/.test(k)) && Math.max(...box1) <= 1500, { n: box1.length, median: q(box1, 0.5), worst: Math.max(...box1), missed: w1.miss });
   check('…Real\'s own handler got every frame the socket sent (the tap only listens)', w1.realGot >= 3 + 3 * Math.floor(box1.length), w1.realGot);
+  const w2 = await run('w2', 40), box2 = w2.seen.filter(x => !/score/.test(x.k)).map(x => x.ms);
+  check('2b. (1.96.0) Real\'s page told once that its Game tab is about to open, by the panel alone: its box socket opens, and each box change is on the cards within 1.5 s, none missed', JSON.stringify(w2.told) === '["Stats"]' && w2.gs > 3 && box2.length >= 4 && !w2.miss.some(k => !/score/.test(k)) && Math.max(...box2) <= 1500, { told: w2.told, frames: w2.gs, n: box2.length, median: q(box2, 0.5), worst: Math.max(...box2), missed: w2.miss });
   const w3 = await run('w3', 64), box3 = w3.seen.filter(x => !/score/.test(x.k)).map(x => x.ms), sc3 = w3.seen.filter(x => /score/.test(x.k)).map(x => x.ms);
   check('2. nothing heard: the panel\'s own reads — each box change within 6 s (the poll at 4 s; 1.70.10: 12 s), none missed', box3.length >= 6 && !w3.miss.some(k => !/score/.test(k)) && Math.max(...box3) <= 6000, { n: box3.length, median: q(box3, 0.5), worst: Math.max(...box3), missed: w3.miss });
   check('…the score with no store pushes within 7.5 s (the clock read every 5 s while the store gives nothing; 1.70.10: 9 s)', sc3.length >= 2 && Math.max(...sc3) <= 7500, sc3);
-  check('3. a hidden tab reads nothing (after the reads under way land)', w1.hidden === 0 && w3.hidden === 0, { w1: w1.hidden, w3: w3.hidden });
+  check('3. a hidden tab reads nothing (after the reads under way land)', w1.hidden === 0 && w2.hidden === 0 && w3.hidden === 0, { w1: w1.hidden, w2: w2.hidden, w3: w3.hidden });
   check('…two of the panel\'s reads never closer than 120 ms (the pool counts whole milliseconds by Date.now — the page\'s performance.now at the fetch can read 119.x on either build)', w1.minGap >= 118 && w3.minGap >= 118, { w1: w1.minGap, w3: w3.minGap });
   check('…every read of Real\'s a GET', nonGet.length === 0, nonGet);
   console.log(`${checks} checks, ${wrong} wrong`); console.log('errors', JSON.stringify(errs));

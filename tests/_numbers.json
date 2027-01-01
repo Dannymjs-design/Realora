@@ -1,0 +1,104 @@
+{
+  "note": "The question and the answer of POST /api/realora/numbers, version 1, and the one field a paid reading's summary has more (POST /api/realora/readings, `players`). Realora's tests hold this same file (tests/_numbers.json) and so do Edge's (server/__fixtures__/realoraNumbers.json): change one only with the other. Every name and number is made up.",
+  "header": "x-realora-key",
+  "limits": { "asks": 40, "questionBytes": 65536, "answerMs": 2000, "perMinute": 20, "keyChars": 14, "nameChars": 64 },
+  "shape": {
+    "sport": "Realora's own key of a team sport",
+    "away, home": "[key, name] as Real has them",
+    "start": "ms",
+    "who": "[full name, \"a\" | \"h\"]: a player; [\"\", \"a\" | \"h\"]: that side's own number (its spread as its own handicap); [\"\", \"g\"]: the game's",
+    "stat, part": "Realora's own keys",
+    "line": "the line it stands at on the screen, or null: none of an app's or of Real's. Never one of Realora's own making, and never its projection"
+  },
+  "why": {
+    "none": "no such game or player there, or no number of it",
+    "few": "too few games to say",
+    "out": "the player is out",
+    "hold": "not here yet: still reading, or not said within two seconds",
+    "off": "Edge's engine is off, or does not hold this league"
+  },
+  "question": {
+    "v": 1, "ver": "1.96.0",
+    "asks": [
+      { "sport": "nba", "away": ["RIV", "Riverton Herons"], "home": ["FEN", "Fenwick Foxes"], "start": 1798761600000, "who": ["Dorian Vale", "a"], "stat": "pts", "part": "full", "line": 24.5 },
+      { "sport": "nba", "away": ["RIV", "Riverton Herons"], "home": ["FEN", "Fenwick Foxes"], "start": 1798761600000, "who": ["Dorian Vale", "a"], "stat": "pts", "part": "q4", "line": null },
+      { "sport": "nba", "away": ["RIV", "Riverton Herons"], "home": ["FEN", "Fenwick Foxes"], "start": 1798761600000, "who": ["", "h"], "stat": "mar", "part": "full", "line": -4.5 },
+      { "sport": "nba", "away": ["RIV", "Riverton Herons"], "home": ["FEN", "Fenwick Foxes"], "start": 1798761600000, "who": ["", "g"], "stat": "tot", "part": "full", "line": 221.5 },
+      { "sport": "nba", "away": ["RIV", "Riverton Herons"], "home": ["FEN", "Fenwick Foxes"], "start": 1798761600000, "who": ["Milo Quist", "h"], "stat": "reb", "part": "full", "line": 7.5 },
+      { "sport": "nba", "away": ["RIV", "Riverton Herons"], "home": ["FEN", "Fenwick Foxes"], "start": 1798761600000, "who": ["Nobody Here", "h"], "stat": "reb", "part": "full", "line": 7.5 },
+      { "sport": "nba", "away": ["DUN", "Dunmore Rams"], "home": ["MAR", "Marlow Kites"], "start": 1798770600000, "who": ["Isak O'Brien", "h"], "stat": "pra", "part": "full", "line": 31.5 },
+      { "sport": "nhl", "away": ["HIL", "Hilden Owls"], "home": ["LKP", "Lakeport Pike"], "start": 1798761600000, "who": ["Tove Lindqvist", "a"], "stat": "sog", "part": "full", "line": 2.5 }
+    ]
+  },
+  "engine": {
+    "note": "what Edge's engine held and said in this example: only the tests read it",
+    "version": "1.96.0",
+    "leagues": ["nba"],
+    "nights": [
+      { "league": "nba", "gameId": "90000001", "start": 1798761900000, "state": 1, "away": { "id": "11", "key": "RIV", "name": "Herons" }, "home": { "id": "12", "key": "FEN", "name": "Foxes" }, "players": [{ "id": "501", "name": "Dorian Vale", "side": "11" }, { "id": "502", "name": "Milo Quist", "side": "12" }, { "id": "503", "name": "Dorian Vale", "side": "12" }] },
+      { "league": "nba", "gameId": "90000002", "start": 1798770600000, "state": 0, "away": { "id": "13", "key": "DUN", "name": "Rams" }, "home": { "id": "14", "key": "MAR", "name": "Kites" }, "players": [{ "id": "504", "name": "Isak OBrien", "side": "14" }] }
+    ],
+    "asked": [
+      { "league": "nba", "gameId": "90000001", "who": { "kind": "player", "id": "501" }, "stat": "pts", "part": "full", "line": 24.5 },
+      { "league": "nba", "gameId": "90000001", "who": { "kind": "player", "id": "501" }, "stat": "pts", "part": "q4", "line": null },
+      { "league": "nba", "gameId": "90000001", "who": { "kind": "side", "id": "12" }, "stat": "mar", "part": "full", "line": -4.5 },
+      { "league": "nba", "gameId": "90000001", "who": { "kind": "side", "id": "12" }, "stat": "tot", "part": "full", "line": 221.5, "lens": "game" },
+      { "league": "nba", "gameId": "90000001", "who": { "kind": "player", "id": "502" }, "stat": "reb", "part": "full", "line": 7.5 },
+      { "league": "nba", "gameId": "90000002", "who": { "kind": "player", "id": "504" }, "stat": "pra", "part": "full", "line": 31.5 }
+    ],
+    "nums": [
+      { "v": 26.413, "p": 0.612, "live": true, "has": 18, "before": 24.8, "n": 20, "by": "est", "asOf": { "boxAt": 1798767000000, "clock": "3rd 7:05", "listAt": 1798766990000, "through": "2026-12-31", "engine": "1.96.0+0000000000000000" } },
+      { "v": 6.02, "p": null, "live": true, "by": "est", "asOf": { "boxAt": 1798767000000, "clock": "3rd 7:05", "listAt": 1798766990000, "through": "2026-12-31", "engine": "1.96.0+0000000000000000" } },
+      { "v": 5.2, "p": 0.531, "live": true, "by": "model", "asOf": { "boxAt": 1798767000000, "clock": "3rd 7:05", "listAt": 1798766990000, "through": "2026-12-31", "engine": "1.96.0+0000000000000000" } },
+      { "v": 224.6, "p": 0.583, "live": true, "by": "model", "asOf": { "boxAt": 1798767000000, "clock": "3rd 7:05", "listAt": 1798766990000, "through": "2026-12-31", "engine": "1.96.0+0000000000000000" } },
+      { "v": null, "p": null, "live": false, "by": "est", "why": "out", "asOf": { "boxAt": 1798767000000, "clock": "3rd 7:05", "listAt": 1798766990000, "through": "2026-12-31", "engine": "1.96.0+0000000000000000" } },
+      { "v": 33.1, "p": 0.57, "live": false, "n": 20, "by": "reading", "asOf": { "boxAt": null, "clock": null, "listAt": 1798766990000, "through": "2026-12-31", "engine": "1.96.0+0000000000000000" } }
+    ]
+  },
+  "answer": {
+    "v": 1, "at": 1798767004000, "engine": "1.96.0",
+    "nums": [
+      { "v": 26.413, "p": 0.612, "live": 1, "boxAt": 1798767000000, "clock": "3rd 7:05" },
+      { "v": 6.02, "p": null, "live": 1, "boxAt": 1798767000000, "clock": "3rd 7:05" },
+      { "v": 5.2, "p": 0.531, "live": 1, "boxAt": 1798767000000, "clock": "3rd 7:05" },
+      { "v": 224.6, "p": 0.583, "live": 1, "boxAt": 1798767000000, "clock": "3rd 7:05" },
+      { "why": "out" },
+      { "why": "none" },
+      { "v": 33.1, "p": 0.57, "live": 0, "boxAt": null, "clock": null },
+      { "why": "off" }
+    ]
+  },
+  "refused": [
+    { "status": 400, "body": { "error": "schema" }, "why": "a field missing, or one too many, or no ask at all, or more than 40" },
+    { "status": 400, "body": { "error": "version", "v": [1] }, "why": "another version than 1" },
+    { "status": 400, "body": { "error": "json" }, "why": "not JSON" },
+    { "status": 413, "body": { "error": "size" }, "why": "over 64 KB" },
+    { "status": 401, "body": { "error": "key" }, "why": "no key of this Edge's, as on its other routes" },
+    { "status": 429, "body": { "error": "rate" }, "why": "more than 20 questions a minute" }
+  ],
+  "mayNotAsk": [
+    { "why": "Realora's own number has no place in it", "ask": { "v": 26.4 } },
+    { "why": "nor a price", "ask": { "price": 54 } },
+    { "why": "nor an id of Real's", "ask": { "gameId": "88123" } },
+    { "why": "a sport of single players", "ask": { "sport": "tennis" } },
+    { "why": "a side is one of three", "ask": { "who": ["Dorian Vale", "g"] } },
+    { "why": "a whole name and its side", "ask": { "who": ["Dorian Vale"] } },
+    { "why": "names are letters, digits and a few marks", "ask": { "who": ["<b>Vale</b>", "a"] } },
+    { "why": "a stat is a key, no sentence", "ask": { "stat": "Total Points" } },
+    { "why": "a part Realora has", "ask": { "part": "q9x" } },
+    { "why": "a line is a number or null", "ask": { "line": "24.5" } }
+  ],
+  "players": {
+    "note": "the field of a reading's summary: [full name, \"a\" | \"h\", { Realora's stat key: the whole game's number }], the numbers the Projections tab shows",
+    "limits": { "players": 40, "stats": 14, "nameChars": 64, "most": 2000 },
+    "sent": [["Dorian Vale", "a", { "pts": 27.4, "reb": 5.1, "ast": 7.25, "3pm": 2.8 }], ["Isak O'Brien", "h", { "pts": 18, "reb": 9.6 }]],
+    "dropped": [
+      { "why": "a price, a confidence, a line, a pick: no key of a stat", "players": [["Dorian Vale", "a", { "pts over 24.5": 61 }]] },
+      { "why": "a word where a number goes", "players": [["Dorian Vale", "a", { "pts": "27.4" }]] },
+      { "why": "a fourth thing", "players": [["Dorian Vale", "a", { "pts": 27.4 }, "a must"]] },
+      { "why": "no side", "players": [["Dorian Vale", "g", { "pts": 27.4 }]] },
+      { "why": "nobody", "players": [["", "a", { "pts": 27.4 }]] },
+      { "why": "no list", "players": { "Dorian Vale": { "pts": 27.4 } } }
+    ]
+  }
+}
