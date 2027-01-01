@@ -19,6 +19,7 @@
 const fs = require('fs'), path = require('path');
 const H = require('./harness.js'), FX = require('./fixtures.js'), A = require('./audit.js'), MORE = require('./more.js'), EV = require('./evening.js'), BD = require('./board.js');
 
+const { toSearch, pickName, toPlayer, unfold } = H;
 const ROOT = path.join(__dirname, '..', '..');
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x === `--${k}` || x.startsWith(`--${k}=`)); return a == null ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true; };
 const OUT = path.resolve(opt('out') || path.join(ROOT, 'preview'));
@@ -473,10 +474,6 @@ const waitIdle = async (S, ms = 90000) => {
 };
 /** (1.98.0) The game's page of Real stands and the panel has come to it. */
 const ready = async S => { await H.sleep(1500); await unfold(S); await H.sleep(700); };
-/** (1.98.0) Somebody's page, by the search: p of a made-up game's players. */
-const toPlayer = async (S, p) => { await toSearch(S); await H.sleep(600); if (!(await pickName(S, new RegExp(`${p.firstName} ${p.lastName}`)))) console.log(`   (nobody called ${p.lastName} to open)`); await H.sleep(300); };
-/** On a phone a page with nothing to show keeps the panel folded to a button (phoneHome): a tap on its head opens it. */
-const unfold = S => H.inRoot(S.page, r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) { r.querySelector('.head').click(); return true; } return false; });
 // (1.70.10, the last look) --long-start: the games start the day after tomorrow at 11:51 PM — the head's longest start chip ("Tue 11:51 PM"),
 // which the default start three hours on rarely is; the game views before the start then show it (the head must stay one line on a desktop)
 const LONG_START = !!opt('long-start');
@@ -674,14 +671,6 @@ async function whoScenario(B, device) {
 }
 
 /** (1.74.0) 🔍's search page, from wherever the panel is: 🔍 comes back to the page last left in the tab, ‹ from it is the search. */
-const toSearch = async S => { for (let i = 0; i < 8 && !(await H.has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await H.has(S.page, '[data-view="hm"]')) { await H.inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await H.sleep(700); continue; } /* (1.81.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await H.click(S.page, (await H.has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await H.sleep(700); } };
-/** (1.81.0) Somebody opened from the search's first page: among those looked at last (their "N more" too), else by the name typed — under the main screen's field that page lists tonight's games, the saved and the last alone. */
-const pickName = async (S, re) => {
-  const hit = (sel, re) => H.inRoot(S.page, (r, [sel, re]) => { const x = new RegExp(re), b = [...r.querySelectorAll(sel)].find(b => !b.classList.contains('sxgt') && x.test((b.innerText || b.textContent || '').replace(/\s+/g, ' '))); if (b) b.click(); return !!b; }, [sel, re.source]);
-  if (await hit('[data-act="sxPick"]', re)) return true;
-  await H.inRoot(S.page, (r, w) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, re.source.replace(/\\/g, ''));
-  await H.sleep(700); return H.until(() => hit('[data-act="sxPick"]', re), 6000, 300);
-};
 /** (1.71.0) The stat explorer (🔍). Three deep games (fixtures.js's deep: true: each side's whole season — game logs, schedules, team boxes
  *  by game, each past game's box and basketball's play feed), every read answered there:
  *  - the NBA game read before its start, a player opened from his prop card (the card's line), a bar tapped, his 1st quarter;

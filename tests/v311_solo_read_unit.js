@@ -1,5 +1,5 @@
 // 1.98.0 — Claude's reading of a saved tennis line, where a number has its own making (no clock to share out): it moves the number and his chance by the same step (svrSolo), on tools/preview/solo.js's made-up matches. Run: node tests/v311_solo_read_unit.js
-'use strict'; process.env.RP_STATS = '1';
+'use strict';
 const X = require('./_sx179.js'), { T, world, done, wait, solo } = X, SO = require('../tools/preview/solo.js'), T0 = Date.now() - 5 * 864e5, TEN = solo('tennis');
 (async () => {
   const W = SO.world(T0, {}), gid = '990001', now = Date.now(), e = { k: 'p', sp: 'tennis', id: String(TEN.id), n: TEN.n, key: '', at: now - 9e5, fs: now - 9e5, sd: 'o', ln: 4.5, kd: 'n', sw: 'Over 4.5', w: 'Over 4.5', gm: { id: gid, t: now - 6e5, me: 0, K: ['A', 'B'], N: ['A', 'B'], I: ['1', '2'] }, q: { stat: 'ace', line: 4.5, part: 'full', side: 'o', win: 'l10' } };

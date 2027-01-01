@@ -51,6 +51,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (!/\/feed$/.test(path)) reads.push({ path: path.replace('https://web.realapp.com', ''), token: !!r.headers()['real-request-token'], session: !!r.headers()['real-session-token'], auth: !!r.headers()['real-auth-info'], method: r.method() });
         if (/\/games\/77\/sport\/nba\/(light|feed)$/.test(path)) body = { game: ind };
         else if (/\/games\/88\/sport\/nba\/(light|feed)$/.test(path)) body = { game: cha };
+        else if (/\/home\/nba\/day\/next$/.test(path)) body = { content: { games: [ind] } }; // (1.98.0: the night's list, where the page's game is picked)
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
       return r.continue(); });
     const cdp = await pg.target().createCDPSession(); await cdp.send('Page.enable'); await cdp.send('Runtime.enable');
@@ -60,7 +61,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await cdp.send('Runtime.evaluate', { expression: stand(store) + '\n' + script, contextId: executionContextId }); } };
   };
   const root = pg => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? [...r.children].filter(e => e.tagName !== 'STYLE').map(e => e.textContent).join(' ').replace(/\s+/g, ' ') : ''; });
-  const report = async pg => { await pg.evaluate(() => document.getElementById('real-predictor')?.shadowRoot?.querySelector('[data-act="diag"]')?.click()); await sleep(400);
+  const report = async pg => { await pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; r?.querySelector('[data-act="nvSet"]')?.click(); r?.querySelector('[data-act="diag"]')?.click(); }); await sleep(400);
     await pg.evaluate(() => document.getElementById('real-predictor')?.shadowRoot?.querySelector('[data-act="diagCopy"]')?.click()); await sleep(500);
     return pg.evaluate(() => sessionStorage.getItem('clip') || ''); };
 
@@ -71,7 +72,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const w1 = await t1.pg.evaluate(() => ({ fetchIsAgent: /seen\(String\(url\)/.test(String(window.fetch)), panel: !!document.getElementById('real-predictor') }));
   check('beside the page (the extension\'s own space): the panel put its listener into Real\'s page, and the panel is up', w1.fetchIsAgent && w1.panel, w1);
   let txt = await root(t1.pg);
-  check('…it found this page\'s game from Real\'s page (IND @ CLE)', /IND @ CLE/.test(txt), (txt.match(/^.{0,100}/) || [''])[0]);
+  check('…it found this page\'s game from Real\'s page (IND @ CLE)', (await t1.pg.evaluate(() => { const g = document.getElementById('real-predictor')?.shadowRoot?.querySelector('.gp'); return g ? g.textContent : ''; })).replace(/\s+/g, ' ').match(/IND.*CLE/) != null, (txt.match(/^.{0,100}/) || [''])[0]);
   const mine1 = t1.reads.filter(x => /\/games\/77\//.test(x.path));
   check('…its reads went out GET with the sign-in Real\'s page used (made in the page — the panel never holds it)', mine1.length >= 1 && mine1.every(x => x.method === 'GET' && x.token && x.session), mine1.slice(0, 3));
   let rep = await report(t1.pg);

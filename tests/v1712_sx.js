@@ -7,7 +7,6 @@
 // (1.72.0: a period split by the clock — its row on one line of a 360 px phone, a tap on it that asks Real nothing and keeps the focus —, and in play
 // the number a player is on track for, moving by itself. 1.71.3's page gets those wrong.)
 'use strict';
-process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN;
 let checks = 0, wrong = 0; const errs = [];
@@ -24,10 +23,7 @@ async function run(B, device) {
   /** The labels of every chart that touch or overlap, in the font the page really used; and any chart narrower or wider than its place. */
   const touch = () => q(r => { const bad = []; for (const c of r.querySelectorAll('.sxv .sxcw svg')) for (const s of ['.v', '.op', 'text:not([class]),text[class=""],text.on:not(.op),text.po']) { const L = [...c.querySelectorAll(s)].filter(t => !/^@$/.test(t.textContent)).map(t => ({ t: t.textContent, b: t.getBoundingClientRect() })).sort((a, b) => a.b.left - b.b.left); L.forEach((x, i) => { if (i && x.b.left - L[i - 1].b.right < 1.5 && Math.abs(x.b.top - L[i - 1].b.top) < 10) bad.push(`${L[i - 1].t}|${x.t} ${Math.round((x.b.left - L[i - 1].b.right) * 10) / 10}`); }); } for (const c of r.querySelectorAll('.sxv .sxcr:not(.sxld)')) { const p = c.parentElement.getBoundingClientRect(), x = c.getBoundingClientRect(), w = [...c.children].reduce((a, e) => a + e.getBoundingClientRect().width, 0); if (Math.abs(w - x.width) > 1.5 || x.right > p.right + 1) bad.push(`a chart ${Math.round(w)} in ${Math.round(x.width)}`); } return bad; });
   try {
-    await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(2500);
-    await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
-    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000);
-    await go('.sxn');
+    await S.open(g, 0); await H.sleep(2500); await H.unfold(S); await H.toPlayer(S, g.players.find(p => p.teamId === g.h.id)); await steady(); // (1.98.0: from the search; a reading's cards, which opened it, are gone)
     check(`${D} a card's name opens his page, its answer said`, await q(r => !!r.querySelector('[data-view="sx"] .sxc') && (!r.querySelector('.sxan') || /of\slast\s10/.test(r.querySelector('.sxan').innerText))));
     // (1.71.3's second review, 30) a phone's first screen, 844 px tall: every bar of the card's page whole on it (its foot was under 800, beside a 49 px strip)
     if (device === 'phone') { await size({ width: 390, height: 844 }); await H.sleep(700); await steady(); const f = await q(r => { r.querySelector('.body').scrollTop = 0; const b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw rect')].filter(x => /^b[oupng]\b/.test(x.getAttribute('class'))).map(x => x.getBoundingClientRect()), l = r.querySelector('[data-sxp="ch"] .sxcw').getBoundingClientRect(); return { n: b.length, top: Math.round(Math.min(...b.map(x => x.top))), foot: Math.round(Math.max(...b.map(x => x.bottom))), end: Math.round(l.bottom) }; });
@@ -132,19 +128,18 @@ async function run(B, device) {
       const low = await q(r => [...r.querySelectorAll('.sxv .fc button, .sxv .sw button')].filter(e => e.getBoundingClientRect().height < 23.5).map(e => e.innerText));
       check(`${D} F49: the pills 24 px or taller`, low.length === 0, low.slice(0, 6));
     }
-    // F7 / F50: a game's total from the cards, then the other side
-    await go('[data-act="sxClose"]'); await H.click(S.page, '[data-tab="team"]'); await H.until(() => H.has(S.page, '.sxm'), 20000);
-    const src = await q(r => { const e = [...r.querySelectorAll('.sxm')].find(x => /^Total Points/.test(x.innerText.trim())) || null; if (!e) return null; const t = e.closest('.lbl').innerText.replace(/\s+/g, ' '); e.click(); return t; }); await H.sleep(300); await steady();
-    const ln = (/(Over|Under) ([\d.]+)/.exec(src || '') || []);
+    // F50: a game's total, then the other side
+    await H.toSearch(S); await H.pickName(S, new RegExp(`${g.h.city || g.h.name} ?`)); await H.sleep(300); await steady(); await go('[data-act="sxScope"][data-v="both"]');
     const tot = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText, l: (r.querySelector('[data-act="sxScope"].on') || { dataset: {} }).dataset.v }));
-    check(`${D} F7: "${src}" opens the home side's Game page at that line`, !!src && tot.v === ln[2] && tot.l === 'both' /* (1.78.0: the switch's third part, "Game" before) */ && !!tot.h, tot);
+    check(`${D} F7: the home side's page on the game's total, a line on it`, +tot.v > 0 && tot.l === 'both' && !!tot.h, tot);
     const flip = await go('[data-act="sxFlip"]'); const other = await q(r => ({ v: (r.querySelector('[data-sxl]') || {}).value, h: (r.querySelector('.sxh b') || {}).innerText }));
     check(`${D} F50: one tap to the other side, the line kept`, flip === true && other.v === tot.v && !!other.h && other.h !== tot.h, other);
     // F23: out of the search by its own ‹ (1.73.0, #42: after "See …" one ‹ is the first side again, the next the panel)
     await go('[data-act="sxClose"]'); const one = await q(r => (r.querySelector('.sxh b') || {}).innerText); check(`${D} #42: ‹ after the other side is the first side, as it was`, one === tot.h, one);
-    await H.click(S.page, '[data-act="sxClose"]'); await H.sleep(400); await go('[data-act="sxOpen"]'); await q(r => { const f = r.querySelector('[data-sx]'); f.focus(); f.click(); f.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true })); }); await H.until(() => H.has(S.page, '[data-fp="you"] [data-act="sxPick"][title*="last open"]'), 5000); await go('[data-fp="you"] [data-act="sxPick"][title*="last open"]'); const again = await q(r => (r.querySelector('.sxh b') || {}).innerText); await go('.sxh [data-act="sxClose"]'); // (1.74.0, #30: the page as it was left, ‹ from it the search; 1.83.8: Stats lands on its first page, and that page is the search field's first row, "last open"; since the page under the field has its sections, it is a face under "Yours", its title saying "last open")
-    const bk = await q(r => { const b = r.querySelector('.sxbar [data-act="sxClose"]'); if (!b) return false; b.click(); return true; }); await H.sleep(400);
-    check(`${D} F23: the search has its own ‹, back to the panel; #30: the page he left is one tap under the field`, again === tot.h && bk && await q(r => !r.querySelector('[data-view="sx"]')), { again, bk });
+    // (1.98.0: ‹ from there the search it was found in, ‹ again the main screen; the field's own page has whoever was looked at last first, one tap away)
+    await go('[data-act="sxClose"]'); const sr = await q(r => !r.querySelector('.sxh') && !!r.querySelector('[data-view="sx"]')); const bk = await q(r => { const b = r.querySelector('.sxbar [data-act="sxClose"]'); if (!b) return false; b.click(); return true; }); await H.sleep(600); const hm = await q(r => !!r.querySelector('[data-view="hm"]'));
+    await q(r => { const f = r.querySelector('[data-sx]'); f.focus(); f.click(); f.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true })); }); await H.until(() => H.has(S.page, '[data-fp="you"] [data-act="sxPick"]'), 5000); await go('[data-fp="you"] [data-act="sxPick"]'); const again = await q(r => (r.querySelector('.sxh b') || {}).innerText);
+    check(`${D} F23: the search has its own ‹, back to the main screen; #30: whoever he looked at last is one tap under the field`, sr && bk && hm && [tot.h, other.h].includes(again), { sr, bk, hm, again });
   } catch (e) { errs.push(`${device}: ${String((e && e.stack) || e).split('\n').slice(0, 2).join(' ')}`); }
   errs.push(...(S.errs || []).map(x => `${device}: ${x}`)); await S.close();
 }
@@ -155,13 +150,14 @@ async function live(B) {
   const S = await H.session(B, { device: 'phone', games: [g], speed: [['SX_TTL = 10 * 60e3', 'SX_TTL = 6000']], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false }, exSeen: { agree: Date.now() - 2 * HOUR } } });
   const q = (f, a) => H.inRoot(S.page, f, a), own = [], all = [], OWN = /^\/players\/\d+\/sport\/nba($|\/seasonfeed\?.*limit=200)|^\/teamstretch\/\d+\/feed/; // (the explorer's own shapes, a side's /teamstretch feed too — its /stats is a reading's (collect), never the explorer's: a card, a log of 200 — a live update the panel makes meanwhile gathers its players' plain /seasonfeed and the sides' feeds, as every reading does)
   try {
-    await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(1500);
+    await S.open(g, 0); await H.sleep(1500);
     g.phase = 'live'; S.stall = true; await S.open(g, 3 * HOUR + 70 * MIN); await H.until(async () => /LIVE/.test(await H.text(S.page)), 40000); await H.sleep(3000);
     await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
-    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000); await H.click(S.page, '.sxn');
+    await H.toPlayer(S, g.players.find(p => p.teamId === g.h.id));
     const now = () => q(r => { const t = (r.querySelector('.sxpj') || {}).innerText || '' /* (1.83.4, moved: the strip — now is its big number, on track, beside what it "had") */, big = r.querySelector('.sxpj .p2:not(.old) > b'), b = [...r.querySelectorAll('[data-sxp="ch"] .sxcw .v:not(.pn)')].pop() /* (1.84.11, moved: the projected bar beside it has its own number) */; /* (1.71.3: the supporting stats' chart stands under it) */ return { t: /* (1.86.1: "19 points so far", in words) */ (/Tonight: ([\d.]+)(?: PTS| points)? so far/.exec(t.replace(/\s+/g, ' ')) || [])[1] || null, bar: b ? b.textContent : null, bw: !!r.querySelector('.bw'), tr: /on track now|\bhad [\d.]/.test(t) && big ? big.textContent : null, pj: (r.querySelector('.sxcw .v.pn') /* (1.84.11, moved: it stands on its bar) */ || {}).textContent || null, len: ((r.querySelector('[data-view="sx"]') || {}).innerText || '').length }; });
-    await H.until(async () => { const x = await now(); return x && x.t != null && x.bw; }, 40000); const a = await now();
+    await H.until(async () => { const x = await now(); return x && x.t != null && x.bw && x.tr; }, 40000); const a = await now();
     check(`${D} F19: his number tonight, in words and as the hollow bar`, !!a.t && a.bar === a.t && a.bw, a);
+    await H.until(() => H.has(S.page, '[data-act="sxWin"][data-v="szn"]'), 30000); await H.sleep(1500);
     { const o = await q(async r => { const X = s => [...r.querySelectorAll(`[data-sxp="${s}"] .sxcw .hit:not([data-g="~"])`)].map(e => { const b = e.getBoundingClientRect(); return [e.dataset.g, Math.round(b.left), Math.round(b.width)].join(); }), one = () => { const a = X('ch'), b = X('su'); return { n: a.length, same: a.length > 0 && a.join() === b.join(), a: a.slice(-1)[0], b: b.slice(-1)[0] }; }, L = [one()]; r.querySelector('[data-act="sxWin"][data-v="szn"]').click(); await new Promise(z => setTimeout(z, 900)); L.push(one()); r.querySelector('[data-act="sxWin"][data-v="l10"]').click(); await new Promise(z => setTimeout(z, 600)); return L; });
       check(`${D} (1.71.3, its review 8) tonight's column drawn: every grey bar still right under its own, ten games and a season`, o.every(x => x.same), o); }
     await H.sleep(9000); // (every answer the page kept has run out)

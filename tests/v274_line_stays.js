@@ -1,7 +1,6 @@
 // 1.93.0 — the page stays put while the line is stepped, in a browser. The owner, Dec 30 2026: "Raising or lowering the line makes the page move down. It should stay put". The real script on the preview's made-up NBA game: a player's page on a phone and on a computer, scrolled to where the line's
 // own row is in reach, + and − pressed again and again. Run: node tests/v274_line_stays.js   (RP_FILE=<another copy>: 1.92.0's row moves by 10 px and more). Ends with "N checks, 0 wrong" and "errors []".
 'use strict';
-process.env.PV_GAME = '1'; // (1.98.0: the script with its game view, as this was written for)
 const H = require('../tools/preview/harness.js'), FX = require('../tools/preview/fixtures.js');
 const MIN = 60e3, HOUR = 3600e3, T0 = Math.round((Date.now() + 3 * HOUR) / MIN) * MIN; let checks = 0, wrong = 0; const errs = [];
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${JSON.stringify(got)}` : ''}`); };
@@ -10,8 +9,7 @@ async function run(B, device) {
   const S = await H.session(B, { device, games: [g], store: { settings: { apiKey: 'sk-ant-test-stand-in', auto: true, dailyBudget: 30, open: true, deep: false, together: false, learnAuto: false }, exSeen: { agree: Date.now() - 2 * HOUR } } }), q = (f, a) => H.inRoot(S.page, f, a);
   const tx = () => q(r => (r.querySelector('[data-view="sx"]') || {}).innerText || ''), steady = async (ms = 40000) => { let last = null, since = Date.now(); await H.until(async () => { const t = await tx(); if (t !== last) { last = t; since = Date.now(); } return !!t && Date.now() - since > 1500; }, ms, 200); };
   try {
-    await S.open(g, 0); await H.until(async () => !!S.store[`pred:nba:${g.id}`], 90000); await H.sleep(2500); await q(r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) r.querySelector('.head').click(); });
-    await H.click(S.page, '[data-tab="props"]'); await H.until(() => H.has(S.page, '.sxn'), 20000); await H.click(S.page, '.sxn'); await H.sleep(300); await steady();
+    await S.open(g, 0); await H.sleep(2000); await H.unfold(S); await H.toPlayer(S, g.players.find(p => p.teamId === g.h.id)); await H.sleep(300); await steady();
     for (const [w, to] of [['its line a little under the top', 0.35], ['its line at the middle', 0.6]]) {
       await q((r, to) => { const b = r.querySelector('.body'), l = r.querySelector('[data-sxp="ln"]'); b.scrollTop += l.getBoundingClientRect().top - b.getBoundingClientRect().top - to * b.clientHeight; }, to); await H.sleep(400);
       const L = []; for (const dir of ['+', '+', '+', '+', '−', '−', '−', '−', '−', '−', '−', '+']) {

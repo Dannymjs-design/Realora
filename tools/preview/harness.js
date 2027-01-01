@@ -257,4 +257,18 @@ const clickText = (page, sel, re) => inRoot(page, (r, a) => { const rx = new Reg
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (f, ms = 30000, step = 300) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await f()) return true; } catch { /* the page between draws */ } await sleep(step); } return false; };
 
-module.exports = { ALL, launch, session, loadScript, SPEED, BACKDROP_CSS, backdropHtml, esc, pagePath, inRoot, text, has, click, clickText, sleep, until };
+/* ---------- ways to a page (1.98.0: the panel is Stats, so a page is opened as he opens it: by the search) ---------- */
+/** On a phone a page with nothing to show keeps the panel folded to a button (phoneHome): a tap on its head opens it. */
+const unfold = S => inRoot(S.page, r => { const w = r.querySelector('.wrap'); if (w && w.classList.contains('shut')) { r.querySelector('.head').click(); return true; } return false; });
+const toSearch = async S => { for (let i = 0; i < 8 && !(await has(S.page, '[data-view="sx"] [data-act="sxPick"]')); i++) { if (await has(S.page, '[data-view="hm"]')) { await inRoot(S.page, r => { const f = r.querySelector('[data-sx]'); f.blur(); f.focus(); }); await sleep(700); continue; } /* (1.81.0: 🔍 opens on the main screen — a tap in the field, the search's own first page) */ await click(S.page, (await has(S.page, '[data-view="sx"]')) ? '[data-act="sxClose"]' : '[data-act="sxOpen"]'); await sleep(700); } };
+/** (1.81.0) Somebody opened from the search's first page: among those looked at last (their "N more" too), else by the name typed — under the main screen's field that page lists tonight's games, the saved and the last alone. */
+const pickName = async (S, re) => {
+  const hit = (sel, re) => inRoot(S.page, (r, [sel, re]) => { const x = new RegExp(re), b = [...r.querySelectorAll(sel)].find(b => !b.classList.contains('sxgt') && x.test((b.innerText || b.textContent || '').replace(/\s+/g, ' '))); if (b) b.click(); return !!b; }, [sel, re.source]);
+  if (await hit('[data-act="sxPick"]', re)) return true;
+  await inRoot(S.page, (r, w) => { const e = r.querySelector('[data-sx]'); e.focus(); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, re.source.replace(/\\/g, ''));
+  await sleep(700); return until(() => hit('[data-act="sxPick"]', re), 6000, 300);
+};
+/** (1.98.0) Somebody's page, by the search: p of a made-up game's players. */
+const toPlayer = async (S, p) => { await toSearch(S); await sleep(600); if (!(await pickName(S, new RegExp(`${p.firstName} ${p.lastName}`)))) console.log(`   (nobody called ${p.lastName} to open)`); await sleep(300); };
+
+module.exports = { toSearch, pickName, toPlayer, unfold, ALL, launch, session, loadScript, SPEED, BACKDROP_CSS, backdropHtml, esc, pagePath, inRoot, text, has, click, clickText, sleep, until };
