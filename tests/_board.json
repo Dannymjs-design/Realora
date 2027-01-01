@@ -82,8 +82,12 @@
     ["c",1.25,0.8]
   ],
   "chance": {
-    "note": "Our chance of a side as it stands beside an app's line, and as an alert says it: pulled toward the market's by the log-odds. chance = 1 / (1 + exp(-((1 - w) * L(ours) + w * L(market)))), L(p) = ln(p / (1 - p)), both kept within 0.001 to 0.999. market: [app, this side's price, the other side's or null, the market's chance]: a price says cents / 100, American odds 100 / (a + 100) or -a / (-a + 100), 1 / multiplier, no fee; with both sides priced, this one's share of the two. w is share.of[sport][kind], else share.side for the kinds spread, total, side and win, else share.player (kind: the player's stat key). ours: of the times the bet is decided, over / (over + under) or under / (over + under). The projection never moves by it.",
-    "share": {"side":0.6666666666666666,"player":0.5,"of":{}},
+    "note": "Our chance of a side as it stands beside an app's line, and as an alert says it: pulled toward the market's by the log-odds. chance = 1 / (1 + exp(-((1 - w) * L(ours) + w * L(market)))), L(p) = ln(p / (1 - p)), both kept within 0.001 to 0.999. market: [app, this side's price, the other side's or null, the market's chance]: a price says cents / 100, American odds 100 / (a + 100) or -a / (-a + 100), 1 / multiplier, no fee; with both sides priced, this one's share of the two. w is share.of[sport][kind][when], else share.side[when] for the kinds spread, total, side and win, else share.player[when] (kind: the player's stat key). when: pre, a line before its game's start; live, one in play; out, before the start or in play, a teammate's line in the alert that a man is out, left or sits, not moved since he did. said: [ours, the market's, sport, kind, when, what is said]. ours: of the times the bet is decided, over / (over + under) or under / (over + under). The projection never moves by it.",
+    "share": {
+      "side": {"pre":0.6666666666666666,"live":0.6666666666666666,"out":0.6666666666666666},
+      "player": {"pre":0.9,"live":0.5,"out":0.5},
+      "of": {}
+    },
     "market": [
       ["k",58,44,0.568627],
       ["k",58,null,0.58],
@@ -97,16 +101,28 @@
       ["c",1.6,2.3,0.589744]
     ],
     "said": [
-      [0.7,0.5,"nba","pts",0.604356],
-      [0.7,0.5,"nba","total",0.570143],
-      [0.62,0.62,"nba","pts",0.62],
-      [0.3,0.5,"nba","pts",0.395644],
-      [0.78,0.568627,"nba","reb",0.683728],
-      [0.8,0.5,"nfl","spread",0.613512],
-      [0.8,0.45,"nhl","side",0.58135],
-      [0.66,0.4,"nba","win",0.487699],
-      [1,0.5,"nba","pts",0.969332],
-      [0,0.5,"nba","pts",0.030668]
+      [0.7,0.5,"nba","pts","pre",0.52117],
+      [0.7,0.5,"nba","pts","live",0.604356],
+      [0.7,0.5,"nba","pts","out",0.604356],
+      [0.3,0.5,"nba","pts","pre",0.47883],
+      [0.3,0.5,"nba","pts","live",0.395644],
+      [0.62,0.62,"nba","pts","pre",0.62],
+      [0.62,0.62,"nba","pts","live",0.62],
+      [0.78,0.568627,"nba","reb","pre",0.592713],
+      [0.78,0.568627,"nba","reb","live",0.683728],
+      [0.78,0.568627,"nba","reb","out",0.683728],
+      [0.64,0.38835,"nhl","sog","pre",0.413069],
+      [0.64,0.38835,"nhl","sog","live",0.515134],
+      [0.7,0.5,"nba","total","pre",0.570143],
+      [0.7,0.5,"nba","total","live",0.570143],
+      [0.7,0.5,"nba","total","out",0.570143],
+      [0.8,0.5,"nfl","spread","pre",0.613512],
+      [0.8,0.45,"nhl","side","live",0.58135],
+      [0.66,0.4,"nba","win","pre",0.487699],
+      [1,0.5,"nba","pts","pre",0.666117],
+      [1,0.5,"nba","pts","live",0.969332],
+      [0,0.5,"nba","pts","pre",0.333883],
+      [0,0.5,"nba","pts","live",0.030668]
     ]
   },
   "refused": [

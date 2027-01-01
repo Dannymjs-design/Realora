@@ -83,6 +83,8 @@ async function engine(o = {}) {
   async function look0(sp, max) {
     if (st.soft) { st.soft = 0; S.HM.err.clear(); S.HM.mt.clear(); } if (S.HM.stop) S.HM.stop = ''; if (!S.HM.open) S.HM.stale = true; S.hmOpen();
     const G = games(sp), age = Date.now() - (st.listAt[sp] || 0); if (st.listAt[sp] && age > (G.some(near) ? 20000 : 10 * 60000)) { const p = S.hmListPath(sp, S.hmDay()), r = await feed(p); if (r.st === 200) { S.hmHear(p, r.body); st.listAt[sp] = Date.now(); } }
+    // (Who is hurt the script reads as its screen opens, and again only when it is opened anew; the door's stays open. So it is told its notes are old: every 5 minutes with a game near or on, else every 20.)
+    const nt = S.HM.N.get(sp); if (nt && Date.now() - nt.at > (G.some(near) ? 5 : 20) * 60000) { nt.at = 0; S.HM.stale = true; }
     await pump(max || o.pumpMs || 8000); await live(sp);
   }
   if (o.wait !== false) for (const sp of leagues) await look0(sp, o.fillMs || 120000);
