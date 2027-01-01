@@ -116,7 +116,7 @@ const recOf = (sport, pred = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test',
     const rec = recOf('nba', { player_props: props, player_projections: [{ player: 'Bea Badon', team: 'AAA', stats: [{ stat: 'PTS', value: 25 }, { stat: 'REB', value: 9 }, { stat: 'AST', value: 5 }, { stat: 'MIN', value: 34 }] }] });
     put('nba'); Object.assign(S.cur, { data: rec, preds: { pre: rec } }); S.tagBets(rec.pred, NM, 'nba');
     for (const t of props) T(`d1. "${t.market}" ${t.pick} ${t.line}: the card says what is left to hit, and its label is still the player, the market and the line alone`, () => {
-      const h = String(S.propRow(t) || ''), i = h.indexOf('<span class="lbl">'), lb = i < 0 ? '' : h.slice(i, h.indexOf('<span class="conf', i)); // (the label, up to the card's chance)
+      const h = String(S.propRow(t) || '').replace(/\s*<span class="pst[^>]*>[^<]*<\/span>/g, '') /* (1.96.0: whether he is playing, beside his name) */, i = h.indexOf('<span class="lbl">'), lb = i < 0 ? '' : h.slice(i, h.indexOf('<span class="conf', i)); // (the label, up to the card's chance)
       const m = /<b>([^<]*)<\/b>(?:<span class="(?!dim)[^>]*>[^<]*<\/span>)*<span class="dim">([^<]*)<\/span>\s*<(?:b|span)[^>]*>([^<]*)<\//.exec(lb) || [];
       return [/(?:Needs|Room for) \d+[^·]* in ~\d+m · [\d.]+× normal/.test(flat(h)) && m[1] === t.player && m[2] === t.market && m[3] === `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line}` && !/Needs|Room for|normal/.test(lb), [m.slice(1), flat(h).slice(0, 220), lb.slice(0, 300)]];
     });
