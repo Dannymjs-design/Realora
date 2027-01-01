@@ -1238,7 +1238,7 @@ async function lapScenario(B, device, part) {
       if (wanted('race-game', device)) { await top('[data-sxp="lp"]'); await tap(0.8, 0.3); await capture(S, 'race-game', { wait: 600 }); await go('.lapcx'); await top(); }
       if (wanted('race-under', device)) { await go('[data-act="sxSide"][data-v="u"]'); await top(); await capture(S, 'race-under', { wait: 600 }); await go('[data-act="sxSide"][data-v="o"]'); }
       if (wanted('race-mins', device)) { await go('[data-act="sxLapAx"][data-v="m"]'); await top(); await capture(S, 'race-mins', { wait: 600 }); await go('[data-act="sxLapAx"][data-v=""]'); }
-      for (const [v, st] of [['race-flag', 'ast'], ['race-done', 'reb'], ['race-no', 'min']]) if (wanted(v, device)) { if (await go(`[data-act="sxStat"][data-v="${st}"]`)) { await top(); await capture(S, v, { wait: 600 }); } }
+      for (const [v, st] of [['race-flag', 'ast'], ['race-done', 'reb'], ['race-no', 'min']]) if (wanted(v, device)) { if (await go(`[data-act="sxStat"][data-v="${st}"]`)) { if (v === 'race-flag') for (let i = 0; i < 3; i++) await go('[aria-label="Raise the line"]'); /* (a line his games fall short of, under the projection's finish) */ await top(); await capture(S, v, { wait: 600 }); } }
     }
   } finally { await S.close(); }
   return S;
