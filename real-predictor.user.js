@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.106.0
+// @version      1.106.1
 // @description  Stats for every game, team and player on realapp.com, every sport: hit rates against your line, live numbers, projections, tonight's lines. Save a line and Claude reads its game once as it starts, without any odds, for that player's numbers and the game's. Keeps your saved lines and their record.
 // @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEUkU8dRi/MnWcYpWsdPi/FZmv4jUbkgTr1NivBMiO3+/v4mV8RVlPkxZtE6cttCfOQAAAAdTLq82f8gUL4+d+BVhN4gT73I2PVXmPxDbs1WlftVlvtrmuvk6vgcSrkkVcIpXMlVk/mnx/kbSbYcS7pPjPJNivFSl/nS4focS7geTrwdTLsbSrkiS7kjU74gUb6POtQUAAAAMHRSTlMeKUiQVM8WaJj+//7+////AP7//v////+3/0ho//+yrMwv/xJhrcgR/y1DnM8PL2jUlZ8iAAABhklEQVR42u2X626CQBBGx1tb5GprCwKiCN6tvv/bFQR2R+m67o4/GtOzMfKFmROWEMKAx1lHwcCSMgiiNWoCdhQG1t0EYUuQKrSfFemlILSUCbEgsjSIuECrvzaA3vXzXRSC1NImPQtW+oKgFHQMAp1CsKQIlh6sDRId6ItPxv7wjB+La/pwYwebYc1GXPMGK/HJIUNcswKDJjD+BSoCq3kqrgSua7iCHxeUmT0V/kVdIRCCBK3EeA7BuD4s/g12p8ssEVR9MMb47E6Xibe0EwOcMVqoSJLYAgfDi2SJ8dcEGtAFdo2j9jp3mr5GEL8rEl8JFqqCxaMF5C3Y9qcStt0SaPJgAX9cZempBKaNFiqSJLbAxPAiWWLAnCaY0wU9HPlrXZYaetDFcTKtaqYTWWrowrdJAsCbUfpnxbcyUATH8nN/RrmAUkC4C1CNPEfzQw9ohq6TXv+Jj32vo9GX8srx4LkbKbO7HH1f9mrt+6w1fG+T+9uT7S/Tu+dleXKQNx+SPENNPw+k0QUjIMXBAAAAAElFTkSuQmCC
 // @homepageURL  https://github.com/Dannymjs-design/Realora
@@ -32772,6 +32772,8 @@
   function lapPgGs(L) { const P = new Map(L.past.map((x, i) => [String(x.g && x.g.gid), i])), G = (L.G && L.G.length ? L.G : L.past.map(x => x.g)).filter(Boolean), R = G.map(g => ({ k: String(g.gid), g, p: P.has(String(g.gid)) ? P.get(String(g.gid)) : -1 })); return L.now ? [{ k: 't', now: L.now, p: -1 }, ...R] : R; }
   const lapPgGi = (m, S) => { const g = (m.q.lap || {}).g, i = g == null ? 0 : S.findIndex(x => x.k === String(g)); return i < 0 ? 0 : i; };
   /** A game's number by the part, from its own line in the drawing (to: no further than that moment) → html | ''. */
+  /** (1.106.1) Tonight's steps no higher than the count Real's box has: a play ahead of it stands in the drawing and in no number ("Has 30" stood over quarters that came to 32). */
+  const pvCut = (P, v) => (Array.isArray(P) && P.length && numOk(v) && P[P.length - 1][1] > v + 1e-9 && P.every((p, i) => !i || p[1] >= P[i - 1][1] - 1e-9) ? P.map(p => [p[0], Math.min(p[1], v), ...p.slice(2)]) : P);
   function lapPgParts(m, L, P, end, to) {
     const ax = L.ax, W = lapPgW2(m, L), at = x => lapPgAt(P, x), out = []; if (!P || !P.length || !ax) return '';
     if (ax.kind === 'clock') { const C = (ax.cuts || []).filter(c => c[0] > 0 && c[0] < ax.hi - 1e-9); if (!C.length) return ''; const B = [[0, String(C[0][1]).replace('2', '1')], ...C]; B.forEach((c, i) => { const b = i + 1 < B.length ? B[i + 1][0] : ax.hi; if (c[0] < to - 1e-9 || !i) out.push([c[1], at(Math.min(b, to)) - at(c[0])]); }); if (end > ax.hi + 1e-9 && to > ax.hi + 1e-9) out.push([sxPcOt(m.sp), at(Math.min(end, to)) - at(ax.hi)]); }
@@ -32796,7 +32798,7 @@
   /** One game of the bar: its name and result, that line, its own numbers, its number by the part. */
   function lapPgGm(m, L, V, it, on) {
     const W = lapPgW2(m, L), solo = /^(?:golf|tennis)$/.test(m.sp), nums = g => (m.k !== 't' || SX_SOLO.has(m.sp) ? sxNumsOf({ ...m, part: 'full' }, g) : sxPgNs(m, g)), mn = (g, R) => (g.min && !R.some(t => String(t).includes(` ${esc(String(g.min))}`)) ? [esc(String(g.min))] : []); let nm = '', em = '', N = [], pq = '';
-    if (it.now) { const n = it.now, g = lapPgTry(() => lapPgTnG(m), null); nm = `${V.over ? `This ${sxGm(m.sp, 1)}` : sxTonW(m.sp)}${n.opp ? ` ${solo ? '' : n.home ? 'vs ' : '@ '}${n.opp}` : ''}`; em = V.over ? 'final' : V.un ? '' : `${W.N(n.nv ?? n.v)} so far${L.ax.kind === 'step' && !n.x ? '' : n.nv != null && n.nv !== n.v ? `, ${W.N(n.v)} ${lapPgSay(L, n.x)}` : `, ${lapPgSay(L, n.x)}`}`; N = g ? lapPgTry(() => { const R = nums(g); return [...mn(g, R), ...R]; }, []) : []; pq = V.un ? '' : lapPgParts(m, L, n.P, n.x, n.x); }
+    if (it.now) { const n = it.now, g = lapPgTry(() => lapPgTnG(m), null); nm = `${V.over ? `This ${sxGm(m.sp, 1)}` : sxTonW(m.sp)}${n.opp ? ` ${solo ? '' : n.home ? 'vs ' : '@ '}${n.opp}` : ''}`; em = V.over ? 'final' : V.un ? '' : `${W.N(n.nv ?? n.v)} so far${L.ax.kind === 'step' && !n.x ? '' : n.nv != null && n.nv !== n.v ? `, ${W.N(n.v)} ${lapPgSay(L, n.x)}` : `, ${lapPgSay(L, n.x)}`}`; N = g ? lapPgTry(() => { const R = nums(g); return [...mn(g, R), ...R]; }, []) : []; pq = V.un ? '' : lapPgParts(m, L, pvCut(n.P, n.v), n.x, n.x); }
     else { const g = it.g, x = it.p >= 0 ? L.past[it.p] : null; nm = lapPgTry(() => `${sxDy(m, g)} ${sxVs(m, g, true)}`.trim(), '') || `That ${sxGm(m.sp, 1)}`; em = lapPgTry(() => sxPgRes(m, g), ''); N = lapPgTry(() => { const R = nums(g); return [...mn(g, R), x && x.ot ? 'overtime' : '', g.post ? 'play-offs' : '', ...R].filter(Boolean); }, []); pq = x ? lapPgParts(m, L, x.P, Math.max(L.ax.hi, +x.e || 0), 1e12) : ''; }
     return `<div class="lapgi${on ? ' on' : ''}" data-g="${esc(it.k)}" data-p="${it.p}"><div class="lapgn"><b>${esc(nm)}</b>${em ? `<em>${esc(em)}</em>` : ''}</div><div class="lapga">${lapPgGx(m, L, V, it)}</div>${N.length ? sxPairs(N) : ''}${pq}</div>`;
   }

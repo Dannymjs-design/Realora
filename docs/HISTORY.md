@@ -4526,6 +4526,7 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - **The Saved list's small race** says the page's own headline and count (`lapSvW`, `lapSvP`; `LAP_SV_N` 20: two or three reads a player's line, 22 at most a side's, a passer's or a goalie's, once a game that is on, last in the queue); a line kept from Race opens there again, before and after the game too, with Role, Close and Rest (`rc`, `lap`, this browser's alone).
   - **A saved line's card** (1.99.0): the page's own line first, the same bet once (it had told of two others); kept for the very box and clock it was made of (`svAt`: it had said the count of before for some seconds after a basket); no stop point for a line already under even; "pts + reb + ast"; saving Under turns the page to Under. On a phone "ours 30.5" lay over the line's number and took its taps (`.wrap.ph .sxsn button.sxob`).
   - **Auto-clear** on the 🔧 page (`diagAuto`, off as shipped; `diagAge`, `diagWipe`, `DIAG_OLD`): a report copied is cleared as by Clear, what hasn't happened for three days goes, the last one copied can be copied again in this tab. A copy that came to nothing isn't called one, and the page's own text is no "odd text".
+- **1.106.1** — what last night's recordings left over: tonight's quarters under the race come to the count Real's box has; a play ahead of it stands in the drawing alone (`pvCut`). Three tests that pinned older words or places put right (the whole suite of 1.106.0: 359 of 363, none of the four a fault of the panel).
 
 ## Tests by version
 
