@@ -440,6 +440,7 @@ V('save-again', 'svb', '(1.83.6) The mark tapped again with another line on the 
 V('save-spread', 'svb', '(1.83.6) The box on a side\'s spread: the two sides, each with its own number.', true);
 V('save-three', 'svb', '(1.83.6) The box on a soccer win: three ways.', true);
 V('saved', 'svl', '(1.83.6) The Saved list with games on: on now, tonight, came out tonight, later, one with no game listed.', true);
+V('saved-race', 'svl', '(1.98.0) The Saved list with five lines on a game that is on: each with its small race and its words, beside Hold / Watch / Exit.', true);
 V('saved-edit', 'svl', '(1.83.6) The same with "Edit" tapped: a cross a row.', true);
 V('saved-none', 'svl', '(1.83.6) The Saved list with nothing kept.', true);
 V('saved-history', 'svl', '(Dec 27 2026) The Saved list with its History open: won, lost, push, did not play, and the count on top.', true);
@@ -675,8 +676,8 @@ const past = (e, now) => [[31, 1], [12, 0], [25, 'p'], [null, 'x'], [38, 1], [27
 /** (1.83.6) The Saved list, on the made-up evening (evening.js) with one game over early, two on and one to come. */
 async function svlScenario(B, device) {
   const desk = device === 'desktop', NOW = '2026-12-24T00:52:00Z', fx = FX.makeGame({ sport: 'nba', id: 880401, away: FX.TEAMS.nba[0], home: FX.TEAMS.nba[1], T0: Date.parse(NOW) + HOUR });
-  const at = async (kept, views) => {
-    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: [...EV.lines(W).slice(0, kept ? 60 : 1), ...(kept ? past(EV.lines(W)[0], Date.parse(NOW)) : [])], ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
+  const at = async (kept, views, more = null) => {
+    if (!views.some(([n]) => wanted(n, device))) return; const W = EV.evening({ now: NOW }); { const g = W.gOf('nba', 0); g.t -= 3 * HOUR; W.when(Date.parse(NOW)); } const S = await H.session(B, { device, games: [fx], store: { settings: { ...SETTINGS, auto: false }, sxSaved: [...EV.lines(W).slice(0, kept ? 60 : 1), ...(more ? more(EV.lines(W)) : []), ...(kept ? past(EV.lines(W)[0], Date.parse(NOW)) : [])], ...EV.kept({}, ['2026-12-22T22:30:00Z', '2026-12-23T22:50:00Z']) } }); S.evening = W; S.home = true; if (desk) S.rail = 'dark';
     try {
       await S.open(fx, Date.parse(NOW) - Date.now()); await H.until(() => (desk ? S.page.evaluate(() => { const b = document.getElementById('real-predictor-button'), e = b && b.shadowRoot && b.shadowRoot.querySelector('.b'); if (e) e.click(); return !!e; }) : H.inRoot(S.page, r => { const h = r.querySelector('.wrap.shut .head'); if (h) h.click(); return !!h; })), 20000);
       if (!(await H.until(() => H.inRoot(S.page, r => !!r.querySelector('[data-view="hm"]') && !r.querySelector('.hmp') && !r.querySelector('.hmr.sk')), 40000))) console.log('   (the Saved list: the main screen is not whole in 40 s)'); await H.sleep(1000);
@@ -685,6 +686,7 @@ async function svlScenario(B, device) {
     } finally { await S.close(); }
   };
   await at(true, [['saved'], ['saved-history', '[data-act="sxSvH"]'], ['saved-edit', '[data-act="sxSvE"]']]); await at(false, [['saved-none']]);
+  { const LB = { pts: 'PTS', ast: 'AST' }, mk = (e, n, stat, ln, sd) => ({ ...e, at: e.at + 11 + n, sd, ln, tw: LB[stat], sw: `${sd === 'o' ? 'Over' : 'Under'} ${ln}`, rw: `${sd === 'o' ? 'Over' : 'Under'} ${ln} ${LB[stat]}`, q: { ...e.q, stat, line: ln, side: sd } }); await at(true, [['saved-race']], L => [mk(L[0], 0, 'pts', 14.5, 'o'), mk(L[1], 1, 'pts', 18.5, 'u'), mk(L[0], 2, 'ast', 3.5, 'o')]); } // (1.98.0: five lines on one game that is on)
 }
 /** (1.81.0) The ★ lines told on the phone: the owner's own server stood in for (harness.js, S.edgeCant: which lines it says it can't count) and never asked for real. */
 async function edgScenario(B, device) {
