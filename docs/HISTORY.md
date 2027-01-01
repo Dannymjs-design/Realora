@@ -4599,6 +4599,7 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - **"Nobody has scored yet" at 31–21**: a touchdown by anybody settles who had the first, and the side's first by its side's.
   - **No targets for a college player**: not one box of 62 games has them.
   - **Next up, two columns on a computer**: one card with a long league or start pushed both columns wide and a scroll bar under them; the two share the width now, and what is too long ends in "…".
+- **1.109.3 (Jan 1 2027) — a football side's catches, once more** (found by running every unit test on 1.109.1): where the catchers and the passers don't agree, a college side's receiving yards are its own passing yards (124 sides of Real's finals: right in all 22 that disagreed); an NFL side's own have its sacks taken off, so there only what agrees is said, as until 1.109.0. The targets of a college player aren't taken out of the list by name: a page leaves a number out by itself where his log has no such column.
 
 ## Tests by version
 
