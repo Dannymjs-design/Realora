@@ -48812,12 +48812,6 @@ Answer with the JSON object described by the response format.`;
     const M = new Map(), of = (tid, sea) => { const k = `${tid}|${sea}`; if (M.has(k)) return M.get(k); const S = tid && sea ? sxHeld(sxPathSch(sel.sp, tid, sea)) : null, L = S && Array.isArray(S.g) ? S.g : !team ? ((lists.find(l => String(l.sea) === String(sea)) || {}).g || []).filter(g => !g.tid || !tid || g.tid === tid) : null, D = L && L.length ? new Set(L.map(lapDn).filter(x => x != null)) : null; M.set(k, D); return D; };
     return (g, raw) => of(team ? String(sel.id) : String((raw && raw.tid) || g.tid || sel.tid || ''), g.sea);
   }
-  /** Why a number has no race ('' it has one). */
-  function lapWhy(sel, st, team, W) {
-    const k = st.key, lb = String(st.label || k).toLowerCase(); if (st.kind === 'bin') return 'A yes or no is not counted up through a game, so it has no race.'; if (st.kind === 'spread' || st.sgn || k === 'pm') return k === 'pm' ? 'Real\'s plays don\'t time minutes or plus / minus.' : 'A margin goes up and down, so it has no race.';
-    if (SX_RT[k] || /%/.test(String(st.short || '') + lb)) return 'A percentage is not counted up through a game, so it has no race.'; if (/^(?:min|toi|mins)$/.test(k)) return 'Real\'s plays don\'t time minutes or plus / minus.'; if (SX_LGP[k]) return 'A longest one is a best, not a count, so it has no race.';
-    if (!team && mmEs(sel.id) && MM_NT.test(k)) return `Nothing times ${lb} for this player.`; return W ? '' : `Real's plays don't time ${lb}.`;
-  }
   /** Is a filter on that "his last 20" doesn't have (the race's own, the page's venue, opponent, teammate)? And the page's question without them: what every quote and the note stand on (the study: filters made the count worse, they are there to look at). */
   const lapFilt = q => { const F = (q && q.lap) || {}; return !!(F.st || F.mg || F.bb || (q.venue && q.venue !== 'all') || (q.opp && q.opp !== 'all') || q.wo || q.wo2); }, lapPlainQ = q => ({ ...q, lap: { ax: (q.lap || {}).ax || '' }, venue: 'all', opp: 'all', wo: null, wo2: null, seaH: undefined });
   const lapMs = new WeakMap(), lapSn = new Map(), lapSt = { k: '', t: 0, T: 0, on: 0, all: 0 };
@@ -48845,7 +48839,7 @@ Answer with the JSON object described by the response format.`;
   function lapPast(sel, q, ser, st, lens, team, clock, mins, now) {
     const sp = sel.sp, F = q.lap || {}, none = (no, ax) => ({ can: 0, no, up: 1, ax: ax || { kind: clock ? 'clock' : 'step', hi: 0, end: 0, cuts: [], seg: [], say: () => '' }, past: [], of: 0, tot: 0, miss: [], flt: { st: 0, bb: 0, mg: LAP_MG[lapFam(sp)] || null, n: {} }, by: 0, ots: 0, pend: 0, G: [], n3: [], nf: [], W: null });
     const step = !clock, W = step ? null : sxWhOf(sp, st, team, st.pos === 'P', 'full'); if (step && typeof lapStep !== 'function') return none('This sport has no race yet.');
-    const no = step ? lapNo(sel, st) : lapWhy(sel, st, team, W), Q = { ...q, stat: st.key, part: 'full' }; if (no) return none(no);
+    const no = lapNo(sel, st), Q = { ...q, stat: st.key, part: 'full' }; if (no) return none(no);
     const G0 = (ser.games || []).filter(g => g && g.v != null && !g.pd && !g.tn && !(now && String(g.gid) === String(now.gid))), X = !team && !step ? sxWhLists(sel, G0) : { L: [] }; if (!team && !step) { X.day = new Map(); for (const l of X.L) for (const g of l.g) X.day.set(g.gid, g.dy); }
     const raw = new Map(); for (const l of X.L) for (const g of l.g) if (!raw.has(g.gid)) raw.set(g.gid, g); const dof = lapDays(sel, team, X.L), A = step ? null : sxWhAx(sp, 'full', null, null, 0, team), n = {}, cnt = k => { n[k] = (n[k] || 0) + 1; };
     const K = G0.map(g => { const r = raw.get(g.gid) || null, fl = lapFl(sp, team, g, r, dof(g, r)); if (fl.st) cnt(fl.st === 's' ? 's' : 'b'); if (fl.mg === 'c') cnt('c'); if (fl.mg === 'b') cnt('bl'); if (fl.bb) cnt(fl.bb === '1' ? 'b2b' : 'nb2b'); return { g, fl, r }; }).filter(x => (!F.st || x.fl.st === F.st) && (!F.mg || x.fl.mg === F.mg) && (!F.bb || x.fl.bb === F.bb));
@@ -48965,9 +48959,9 @@ Answer with the JSON object described by the response format.`;
   const lapKind = sp => (BB_SPORTS.test(sp) ? 'bb' : esSp(sp) ? 'es' : SX_SOLO.has(sp) ? sp : '');
   const lapStat = (sel, q) => { const sp = sel.sp, t = sxTeamSel(sel); return sxStatBy(sp, t ? 't' : 'p', t && sp !== 'ufc' ? q.lens || 'for' : null, q.stat, t ? '' : sxPosOf.get(`${sp}:${sel.id}`) || sel.pos || ''); };
   /* ---- why not */
-  const LAP_YN = { win: 'mar gmar', wrg: 'mar', dc: 'mar', drw: 'mar', atd: 'tds', ags: 'g', btts: 'tot', dd: 'pra', td: 'pra', yrfi: 'tot', mc: 'tp' }; // (the count behind a yes or a no)
+  const LAP_MAR = 'A margin goes up and down, so nothing adds up on the way. Race the points or the total instead.', LAP_YN = { win: 'pts g r gw mw tot', wrg: 'pts g r tot', dc: 'g tot', drw: 'g tot', atd: 'tds', ags: 'g', btts: 'tot', dd: 'pra', td: 'pra', yrfi: 'tot', mc: 'tp' }; // (the count behind a yes or a no)
   const LAP_NO = [
-    [/^(?:fgp|tpp|ftp|svp)$/, 'A percentage goes up and down with every try, so nothing adds up on the way.'], [/^l(?:re|ru|fg|pu|cmp)$/, 'A longest is one play, not a count that grows.'], [/^lead$/, 'A largest lead is one moment of a game, not a count that grows. Race the margin instead.'],
+    [/^(?:fgp|tpp|ftp|svp)$/, 'A percentage goes up and down with every try, so nothing adds up on the way.'], [/^l(?:re|ru|fg|pu|cmp)$/, 'A longest is one play, not a count that grows.'], [/^lead$/, 'A largest lead is one moment of a game, not a count that grows. Race the points instead.'],
     [/^min$/, 'Minutes are what a race is run on, so they have none of their own. Pick another number and see it by the minutes on the floor.', 'hoops'], [/^min$/, 'Minutes played are known from the line-ups, so there is nothing to race.'], [/^toi$/, 'Ice time is only given for the whole game.'], [/^top$/, 'Minutes with the ball are only given for the whole game.'],
     [/^pm$/, 'Plus / minus goes up and down with the score, and no play names everybody it counts for.'], [/^pass$/, 'The plays don\'t say when a pass was completed. Race passes tried instead.'], [/^xg$/, 'The xG of each shot is rounded, so the shots don\'t come to the match\'s own number. Race shots instead.'], [/^gc$/, 'Goals allowed are the whole side\'s. Race them on the side\'s page.'],
     [/^ts$/, 'How many sets a match takes is only known when it ends.'], [/^rds$/, 'How many rounds a fight takes is only known when it ends.'], [/^mins$/, 'How long a fight takes is only known when it ends.'], [/^tstr$/, 'Total strikes are only kept for the whole fight. Race significant strikes instead.'],
@@ -48977,7 +48971,7 @@ Answer with the JSON object described by the response format.`;
   function lapNo(sel, st, part) {
     if (!sel || !st) return 'There is no number here to race.'; const sp = sel.sp, K = lapKind(sp), fam = K || sxFam(sp), team = sxTeamSel(sel), k = st.key, P = part && part !== 'full' ? part : '';
     if (st.kind === 'bin') { const L = (LAP_YN[k] || '').split(' ').filter(Boolean).map(x => (team && sp !== 'ufc' ? ['game', 'for'] : [null]).map(l => sxStats(sp, team ? 't' : 'p', l).find(s => s.key === x)).find(Boolean)).find(s => s && s.kind !== 'bin' && !lapNo(sel, s)); return `A yes or a no has nothing that adds up on the way.${L ? ` Race ${lapLabW(L)} instead.` : ''}`; }
-    const w = LAP_NO.find(([re, , f]) => re.test(k) && (!f || f === fam)); if (w) return w[1];
+    if (st.kind === 'spread' || /^(?:mar|gmar|smar)$/.test(k)) return LAP_MAR; /* (1.98.0, the lead: no margin is raced in any sport; golf's score to par is, downward) */ const w = LAP_NO.find(([re, , f]) => re.test(k) && (!f || f === fam)); if (w) return w[1];
     if (!K) { if (mmEs(sel.id) && !team && MM_NT.test(k)) return 'This match counts shots and saves without saying when they came.'; return sxWhOf(sp, st, team, st.pos === 'P', 'full') ? '' : 'No play-by-play says when these came.'; }
     if (K === 'bb') return k === 'lob' && !team && sp === 'ncaabb' ? 'No play-by-play of college baseball says who was left on base by whom.' : sxWhOf(sp, st, team, st.pos === 'P', 'full') ? '' : 'No play-by-play says when these came.';
     if (K === 'tennis') return P && /^(?:tg|sw|smar|tbs)$/.test(k) ? 'Inside one set this has nothing to race. Pick the whole match.' : '';
@@ -60488,7 +60482,7 @@ Answer with the JSON object described by the response format.`;
   function lapSvOn(e, g) {
     const q = (e && e.q) || {}, m = e && e.gm; if (!e || e.sd == null || !m || m.f || q.pg || q.lh || q.stat == null || (q.part || 'full') !== 'full' || (q.cw || 'full') !== 'full' || !SX_CLEN[e.sp] || SX_SOLO.has(e.sp) || mmEs(e.id)) return false;
     g = g || hmG(String(m.id)) || (cur.game && cur.sport === e.sp && String(cur.game.id) === String(m.id) && isLive(cur.game) ? { st: 1 } : null); if (!g || g.st !== 1) return false; const k = `${e.k}|${e.sp}|${e.id}|${q.stat}|${q.lens || ''}|${e.pos || ''}`; if (LAP_SV.can.has(k)) return LAP_SV.can.get(k);
-    let ok = false; try { const T = e.k === 't', st = sxStatBy(e.sp, T ? 't' : 'p', T ? q.lens || 'for' : null, q.stat, e.pos || ''); ok = !!st && st.key === q.stat && !lapWhy(lapSvS(e), st, T, sxWhOf(e.sp, st, T, st.pos === 'P', 'full')); } catch { ok = false; } if (LAP_SV.can.size > 400) LAP_SV.can.clear(); LAP_SV.can.set(k, ok); return ok;
+    let ok = false; try { const T = e.k === 't', st = sxStatBy(e.sp, T ? 't' : 'p', T ? q.lens || 'for' : null, q.stat, e.pos || ''); ok = !!st && st.key === q.stat && !lapNo(lapSvS(e), st); } catch { ok = false; } if (LAP_SV.can.size > 400) LAP_SV.can.clear(); LAP_SV.can.set(k, ok); return ok;
   }
   /** Its race from what this tab holds, its game lent as the list's own counters lend it → L | null. */
   function lapSvL(e) {
