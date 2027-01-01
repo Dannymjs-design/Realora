@@ -32665,8 +32665,10 @@
     return `<div class="lapa" data-lk="an"><b>${esc(W.H(main))}</b>${sub.filter(Boolean).length ? `<span>${sub.filter(Boolean).map(x => (x === 'AGAIN' ? sxAgainHtml(true).trim() : W.H(/<b class="(?:over|lapx|lappv)">/.test(x) ? x : esc(x)))).join(' · ')}</span>` : ''}${fh ? `<em>${fh}</em>` : ''}</div>`;
   }
   /** The picture: P wide. → { h, s, key: what is drawn, and the ruler a finger is read by }. */
+  /** The drawing's height: lower in a computer's panel on a short screen (900 px and under 940), so it stands whole on the first screen there too. */
+  const lapPgH = P => (P > 520 ? 236 : !phoneIs && typeof window !== 'undefined' && window.innerHeight > 0 && window.innerHeight < 940 ? 168 : 208);
   function lapPgPic(m, L, V, P) {
-    const ax = L.ax, now = L.now, W = lapPgW2(m, L), H = P > 520 ? 236 : 208, y0 = 34, y1 = y0 + H, all = [0], n = sxN, sel = (m.q.lap || {}).g;
+    const ax = L.ax, now = L.now, W = lapPgW2(m, L), H = lapPgH(P), y0 = 34, y1 = y0 + H, all = [0], n = sxN, sel = (m.q.lap || {}).g;
     for (const g of L.past) for (const p of g.P) all.push(p[1]); if (now) for (const p of now.P) all.push(p[1]); if (L.line != null) all.push(L.line); if (L.proj && !V.over) all.push(L.proj.v);
     const mn = Math.min(...all), mx = Math.max(...all, mn + 1), st = sxPcStep(mx - mn, 5, [1, 2, 5, 10, 20, 25, 50, 100, 200]), top = Math.ceil(mx / st) * st, bot = Math.floor(mn / st) * st, T = []; for (let v = bot; v <= top + 1e-9; v += st) T.push(v);
     const lnT = L.line == null ? '' : W.N(L.line), pjT = L.proj && !V.over ? W.PJ(L.proj.v) : '', x0 = Math.max(26, Math.ceil(Math.max(...T.map(v => sxTw(W.N(v), 12))) + 9)), x1 = P - Math.max(34, Math.ceil(Math.max(sxTw(lnT, 12) + 14, sxTw(pjT, 12) + 13)) + 4);
@@ -32834,7 +32836,7 @@
     return `<div class="sxcd lapcd" data-lk="pic">${lapPgHead(m, L, V)}<div class="lapp sxpq${V.max > 0 ? '' : ' fx'}" data-w="${P}"><svg viewBox="0 0 ${P} ${D.h}" role="img" aria-label="${esc(`${m.st ? m.st.lab || '' : ''} through the ${sxGm(m.sp, 1)}: ${sxTonW(m.sp, 1)} against past ${sxGm(m.sp, 2)}`)}">${D.s}<g class="laph">${V.max > 0 ? lapPgHand(m, L, V, D) : ''}</g></svg></div>${lapPgAxSw(m)}${lapPgGame(m, L, V)}${lapPgBy(m, L, V)}${lapPgKey(m, L, V, D.key)}</div>`;
   }
   /** The frame that stands while nothing is known yet (or nothing can be): as tall as the page will be, so nothing jumps when it comes. */
-  function lapPgWait(m, L, t, again) { const P = lapPgW(), H = (P > 520 ? 236 : 208) + 72; return `<div class="lapa" data-lk="an"><b>${esc(t[0])}</b><span>${esc(t[1] || '') || '&nbsp;'}</span></div><div class="sxcd lapcd" data-lk="pic">${lapPgHead(m, null, null)}<div class="lapp fx wt" data-w="${P}" style="height:${H}px"><svg viewBox="0 0 ${P} ${H}" aria-hidden="true"><path class="lpg" d="${[0, 1, 2, 3, 4].map(i => `M30 ${34 + i * 52}H${P - 38}`).join('')}"/></svg><div>${esc(t[2] || '')}${again ? sxAgainHtml(true) : ''}</div></div></div>`; }
+  function lapPgWait(m, L, t, again) { const P = lapPgW(), H = lapPgH(P) + 72; return `<div class="lapa" data-lk="an"><b>${esc(t[0])}</b><span>${esc(t[1] || '') || '&nbsp;'}</span></div><div class="sxcd lapcd" data-lk="pic">${lapPgHead(m, null, null)}<div class="lapp fx wt" data-w="${P}" style="height:${H}px"><svg viewBox="0 0 ${P} ${H}" aria-hidden="true"><path class="lpg" d="${[0, 1, 2, 3, 4].map(i => `M30 ${34 + i * 52}H${P - 38}`).join('')}"/></svg><div>${esc(t[2] || '')}${again ? sxAgainHtml(true) : ''}</div></div></div>`; }
   /** The page's own part (region lp): the answer, the picture, the flag, and the three cards. x0: the moment under a finger. */
   function lapPgBlocks(m, x0) { const T = lapPgTop(m, x0); return Array.isArray(T) ? T[0] + lapPgUnder(m) + T[1] : T ? T + lapPgUnder(m) : T; }
   /** Right under the drawing's card (1.106.0): his apps' lines, whole (an empty slot that the painter fills: a price never writes a word of the race), then the card of the line he saved of this number, with no chance in it. */
