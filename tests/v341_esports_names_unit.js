@@ -1,0 +1,10 @@
+/* 1.110.2 — a name of an esports side or event keeps its own word. Found on the first live CS2 match of the pages (Chinggis Warriors v Avengers, Jan 2 2027): of whom they had met, "BC.Game" stood as "BC.Match". The pages say match where the explorer says game, in every word of a text. Each check but (guard) is wrong on 1.110.1. */
+'use strict';
+const { load, check, done } = require('./_script'), S = load(['esWd', 'esSay'], {}, process.env.RP_FILE ? { file: process.env.RP_FILE } : {}), J = JSON.stringify;
+const same = (n, L) => { const bad = L.map(x => [x, S.esWd(x, 'cs2')]).filter(([a, b]) => a !== b); check(n, !bad.length, bad.length ? J(bad) : L.length); };
+same('1 a side\'s name', ['BC.Game', 'BC.G BC.Game · 1 match', 'vs BC.Game', 'Good-Game Ligaen 2026 Winter']);
+same('2 an event\'s name', ['VALORANT Game Changers Championship 2026', 'VCT 2024: Game Changers EMEA Stage 3', 'Southeast Asian Games', '2026 Asian Games', 'Riot Games ONE PRO INVITATIONAL 2024', 'Games of the Future 2026'.replace(/^Games of/, 'The Games of'), 'BC.Game Masters Championship 2']);
+{ const W = [['Game log · 26 games', 'Match log · 26 matches'], ['Game by game', 'Match by match'], ['the last 10 games, a game at a time', 'the last 10 matches, a match at a time'], ['Each game\'s own line', 'Each match\'s own line'], ['Tap a bar for that game. A game that is on counts once its number is past the line.', 'Tap a bar for that match. A match that is on counts once its number is past the line.']], bad = W.map(([a, b]) => [S.esWd(a, 'cs2'), b]).filter(([a, b]) => a !== b); check('3 (guard) every other word is the match\'s as before', !bad.length, J(bad)); }
+{ const h = S.esSay('<option value="1">BC.G BC.Game · 2 games</option><b title="a game">Game log</b>', 'cs2'); check('4 in a page: the name as it is, the words beside it changed, a tag\'s own text left alone', h === '<option value="1">BC.G BC.Game · 2 matches</option><b title="a game">Match log</b>', h); }
+check('5 (guard) nothing of the mark is left behind', !/\uE000/.test(S.esSay('<b>BC.Game · VALORANT Game Changers · Game log</b>', 'valorant')), '');
+done();
