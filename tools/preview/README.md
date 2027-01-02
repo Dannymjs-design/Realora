@@ -112,6 +112,8 @@ own shadow roots) are in the screenshots but not in the pages, and a list scroll
 | `sx-when-change`, `sx-when-change-under`, `sx-when-change-bar` (1.91.0) | "When it came in" with two games whose count a scorer changed, in yellow: one taken back in play (as Real's own plays keep it), one after the final (as this browser saw it); the Under, which won them; one of the two tapped |
 | `race-live`, `race-live-down`, `race-drag`, `race-game`, `race-under`, `race-mins`, `race-flag`, `race-done`, `race-no`, `race-team`, `race-pre`, `race-few`, `race-nhl`, `race-nfl`, `race-mlb`, `race-golf`, `race-tennis`, `race-wait`, `race-bad` (1.98.0) | the race's page (`lapScenario`) on a STAND-IN engine: `tools/preview/race.js` puts `race.standin.js` (made-up games in the contract's shapes, one race a sport and stat) in the place of the three engine blocks, so every state of the page can be drawn; the drag is a real finger on the phone (CDP touch events) and a real mouse on the desktop, and says what it saw |
 | `race-real-live`, `race-real-down`, `race-real-mins`, `race-real-team`, `race-real-pre` (1.98.0) | the same page on the race's own engine (`laprScenario`): the made-up NBA game is on, the curves come from the season's own plays; it prints the strip's number and the mark at the picture's edge, which are one |
+| `race-path`, `race-path-small` (1.111.0) | tonight's path on the race: points, with the table by quarter and the ten ends; threes, a small count |
+| `sx-why-steps` (1.111.0) | why we expect that: the steps from the usual to the number, under the chart |
 | `sx-pics-hover` (1.78.0, desktop alone) | a candle under the mouse: the line under the card's name says that game |
 
 How some of them are reached:
